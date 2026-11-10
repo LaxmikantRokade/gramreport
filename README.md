@@ -38,25 +38,42 @@ GramReport implements the visual architecture established in the visual referenc
   - Public progress updates posted by Gram Panchayat staff with timestamps and author signatures.
   - **Citizen Privacy Guarantee**: Exact phone numbers, internal staff comments, and sensitive staff notes are strictly stripped from resident responses.
 
-### 2. Gram Panchayat Staff / Admin Portal
-- **Secure Role Boundary**: Staff authentication is separated from resident browsing. A user cannot grant themselves administrative privileges via UI toggles; roles must be authenticated through server policies or seeded authorized staff credentials.
-- **Staff Accounts (Seeded Demo)**:
+### 2. Water Schedule & Village Updates (Resident View)
+- **Home Hero Updates Carousel**:
+  - Featured prominent update near the top of the Resident Home page.
+  - Highlights real-time water schedules, emergency valve repairs, and scheduled pipeline delays with restoration ETAs.
+  - Compact thumb-friendly carousel controls (`<` and `>`) that keep the primary `+ तक्रार नोंदवा` report button immediately accessible.
+  - Direct **“See all updates (सर्व अपडेट पहा)”** action leading to the full Village Updates page.
+  - Accessible multi-channel status styling (icons, text badges, and color borders—not color alone).
+- **Full Village Updates Directory**:
+  - Filterable by update type (All, Water Supply, Delays & Rescheduling, Maintenance, General Notices) and Ward.
+  - Newest-first ordering with full timestamp, affected ward, reason, and author signatures.
+
+### 3. Gram Panchayat Staff & Water Manager Portal
+- **Secure Role Boundary**: Staff and Water Manager authentication is strictly separated from resident browsing with server/demo credentials.
+- **Authorized Accounts (Seeded Demo)**:
+  - **गजानन जाधव (Gajanan Jadhav)**: Village Water Supply Manager / Operator (`पाणीपुरवठा विभाग`)
   - **रमेश शिंदे (Ramesh Shinde)**: Gram Sevak / Panchayat Secretary (`प्रशासकीय कक्ष`)
   - **सुनीता पाटील (Sunita Patil)**: Village Sarpanch (`ग्रामपंचायत समिती`)
   - **अनिल मोरे (Anil More)**: Maintenance Engineer (`देखभाल पथक`)
-- **Administrative Dashboard**:
-  - 4 metric KPI tiles: **Pending (प्रलंबित: 18)**, **Assigned (सोपविलेल्या: 27)**, **Resolved (निकाली: 64)**, **Overdue (मुदत ओलांडलेल्या: 6)**.
-  - Multi-parameter search & filtering by complaint ID, category, ward, priority, and status.
-  - Responsive list layout optimized for mobile touchscreens and desktop monitors.
+- **Water Management Desk (`पाणीपुरवठा व्यवस्थापन कक्ष`)**:
+  - Real-time and upcoming water schedules list.
+  - Status management: **Scheduled**, **Live**, **Delayed**, **Cancelled**.
+  - One-tap status actions with reason logging and estimated restoration times (IST / Asia/Kolkata).
+  - **Create / Edit Water Schedule Form**:
+    - Ward selector ("संपूर्ण गाव / Entire Village" or specific wards).
+    - Time range validation (end time must be later than start time).
+    - Overlap warning system for conflicting schedules in the same ward.
+    - **Live Resident Hero Preview** showing how the update will appear to citizens before publishing.
+    - Draft saving and publish confirmation modal.
+  - **Append-Only Change Audit Trail**: Full history recording who made each change, timestamp, previous status, new status, and explanation.
 - **Complaint Management & Actioning**:
+  - 4 metric KPI tiles: **Pending (प्रलंबित: 18)**, **Assigned (सोपविलेल्या: 27)**, **Resolved (निकाली: 64)**, **Overdue (मुदत ओलांडलेल्या: 6)**.
   - Detailed complaint view with photo and simulated location map.
   - Department reassignment dropdown (Maintenance, Water, Electrical, Sanitation, Admin).
-  - Status transition controls.
-  - **Two-channel communication**:
-    - **Public Response**: Transparent updates visible to residents on the tracker.
-    - **Internal Staff Notes**: Confidential yellow notepad with lock icon strictly hidden from citizens.
-  - **Resolution Verification**: Resolving a complaint requires a mandatory resolution note and optional resolution evidence photo.
-  - **Append-only Audit Trail**: Event history recording actor, role, timestamp, and action description.
+  - Status transition controls with separate Public Responses and confidential Staff Notes.
+  - Resolution verification requiring mandatory resolution note.
+  - Append-only event history recording actor, role, timestamp, and action description.
 - **Announcements & Directory Management**:
   - Create and publish official Gram Panchayat notices with image banners.
   - Maintain emergency telephone directory numbers.
