@@ -45,6 +45,11 @@ export const ResidentProfile: React.FC<ResidentProfileProps> = ({
 }) => {
   const t = translations[lang];
 
+  const activeWards = storage.getActiveWardNames(village.id, lang);
+  const wardOptions = activeWards.includes(resident.ward) 
+    ? activeWards 
+    : [resident.ward, ...activeWards];
+
   const [copiedId, setCopiedId] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(resident.name);
@@ -242,8 +247,10 @@ export const ResidentProfile: React.FC<ResidentProfileProps> = ({
                 onChange={(e) => setEditWard(e.target.value)}
                 className="w-full p-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800"
               >
-                {village.wards.map(w => (
-                  <option key={w} value={w}>{w}</option>
+                {wardOptions.map(w => (
+                  <option key={w} value={w}>
+                    {w} {!activeWards.includes(w) ? (lang === 'mr' ? ' (सध्या निष्क्रिय)' : ' (Currently Inactive)') : ''}
+                  </option>
                 ))}
               </select>
             </div>

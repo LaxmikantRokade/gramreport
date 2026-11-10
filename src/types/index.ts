@@ -208,6 +208,48 @@ export interface StaffUser {
   avatarUrl?: string;
   provisionedBy?: string;
   provisionedAt?: string;
+  isActive: boolean;
+  passcodeHash?: string;
+  mustChangePasscode?: boolean;
+  lastPasscodeResetAt?: string;
+  lastPasscodeResetBy?: string;
+}
+
+export interface StaffAuditLog {
+  id: string;
+  timestamp: string; // ISO
+  actorStaffId: string;
+  actorName: string;
+  targetStaffId: string;
+  targetName: string;
+  action: 'created' | 'updated' | 'deactivated' | 'activated' | 'passcode_reset';
+  details: string;
+}
+
+export interface WardArea {
+  id: string; // e.g. "ward-shirur-01"
+  villageId: string;
+  code: string; // e.g. "वॉर्ड १"
+  nameMr: string; // e.g. "बाजारपेठ"
+  nameHi?: string; // e.g. "बाजार"
+  nameEn?: string; // e.g. "Market Area"
+  fullNameMr: string; // e.g. "वॉर्ड १: बाजारपेठ"
+  fullNameHi: string;
+  fullNameEn: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WardAuditLog {
+  id: string;
+  timestamp: string;
+  actorStaffId: string;
+  actorName: string;
+  wardId: string;
+  wardFullName: string;
+  action: 'created' | 'renamed' | 'deactivated' | 'activated';
+  details: string;
 }
 
 export interface ResidentAccount {

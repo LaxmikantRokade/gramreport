@@ -1,6 +1,6 @@
 import React from 'react';
 import { Language, StaffUser } from '../../types';
-import { Home, PlusCircle, Search, Bell, Shield, Droplets, User } from 'lucide-react';
+import { Home, PlusCircle, Search, Bell, Shield, Droplets, User, Users, MapPin } from 'lucide-react';
 
 interface BottomNavProps {
   currentTab: string;
@@ -28,11 +28,18 @@ export const BottomNav: React.FC<BottomNavProps> = ({
   ];
 
   const isWaterManager = staffUser?.role === 'water_manager';
+  const isAdmin = staffUser?.role === 'panchayat_admin';
 
   const staffNavItems = isWaterManager ? [
     { id: 'water_dashboard', labelMr: 'पाणी व्यवस्थापन', labelHi: 'जल प्रबंधन', labelEn: 'Water Desk', icon: Droplets },
     { id: 'village_updates', labelMr: 'गावातील अपडेट', labelHi: 'गाँव अपडेट', labelEn: 'Updates', icon: Bell },
     { id: 'resident_preview', labelMr: 'नागरिक दृश्य', labelHi: 'नागरिक दृश्य', labelEn: 'Citizen View', icon: Shield }
+  ] : isAdmin ? [
+    { id: 'staff_dashboard', labelMr: 'तक्रारी', labelHi: 'शिकायतें', labelEn: 'Complaints', icon: Home },
+    { id: 'admin_staff', labelMr: 'कर्मचारी', labelHi: 'कर्मचारी', labelEn: 'Staff', icon: Users },
+    { id: 'admin_wards', labelMr: 'प्रभाग', labelHi: 'वार्ड', labelEn: 'Wards', icon: MapPin },
+    { id: 'water_dashboard', labelMr: 'पाणीपुरवठा', labelHi: 'जलापूर्ति', labelEn: 'Water', icon: Droplets },
+    { id: 'resident_preview', labelMr: 'नागरिक दृश्य', labelHi: 'नागरिक', labelEn: 'Citizen', icon: Shield }
   ] : [
     { id: 'staff_dashboard', labelMr: 'तक्रारी डॅशबोर्ड', labelHi: 'डैशबोर्ड', labelEn: 'Complaints', icon: Home },
     { id: 'water_dashboard', labelMr: 'पाणीपुरवठा', labelHi: 'जलापूर्ति', labelEn: 'Water Desk', icon: Droplets },

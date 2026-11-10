@@ -5,7 +5,11 @@ import type {
   Announcement, 
   EmergencyContact, 
   StaffUser,
+  StaffAuditLog,
+  WardArea,
+  WardAuditLog,
   ResidentAccount,
+  Language,
   ComplaintStatus,
   PriorityLevel,
   WaterSchedule,
@@ -63,7 +67,8 @@ export const DEMO_STAFF_ACCOUNTS: StaffUser[] = [
     roleTitleMr: 'ग्रामसेवक / पंचायत अधिकारी',
     roleTitleEn: 'Gram Sevak / Panchayat Admin',
     villageId: 'shirur-rural',
-    department: 'प्रशासकीय कक्ष (Admin)'
+    department: 'प्रशासकीय कक्ष (Admin)',
+    isActive: true
   },
   {
     id: 'staff-02',
@@ -74,7 +79,8 @@ export const DEMO_STAFF_ACCOUNTS: StaffUser[] = [
     roleTitleMr: 'सरपंच',
     roleTitleEn: 'Village Sarpanch / Admin',
     villageId: 'shirur-rural',
-    department: 'ग्रामपंचायत समिती'
+    department: 'ग्रामपंचायत समिती',
+    isActive: true
   },
   {
     id: 'staff-03',
@@ -85,7 +91,8 @@ export const DEMO_STAFF_ACCOUNTS: StaffUser[] = [
     roleTitleMr: 'देखभाल व दुरुस्ती प्रमुख',
     roleTitleEn: 'Maintenance & Works Staff',
     villageId: 'shirur-rural',
-    department: 'देखभाल पथक (Maintenance)'
+    department: 'देखभाल पथक (Maintenance)',
+    isActive: true
   },
   {
     id: 'staff-04',
@@ -96,7 +103,67 @@ export const DEMO_STAFF_ACCOUNTS: StaffUser[] = [
     roleTitleMr: 'पाणीपुरवठा व्यवस्थापक',
     roleTitleEn: 'Village Water Supply Manager',
     villageId: 'shirur-rural',
-    department: 'पाणीपुरवठा विभाग (Water Supply)'
+    department: 'पाणीपुरवठा विभाग (Water Supply)',
+    isActive: true
+  }
+];
+
+export const INITIAL_WARDS: WardArea[] = [
+  {
+    id: 'ward-shirur-01',
+    villageId: 'shirur-rural',
+    code: 'वॉर्ड १',
+    nameMr: 'बाजारपेठ',
+    nameHi: 'बाजारपेठ',
+    nameEn: 'Market Area',
+    fullNameMr: 'वॉर्ड १: बाजारपेठ',
+    fullNameHi: 'वॉर्ड १: बाजारपेठ',
+    fullNameEn: 'Ward 1: Market Area',
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z'
+  },
+  {
+    id: 'ward-shirur-02',
+    villageId: 'shirur-rural',
+    code: 'वॉर्ड २',
+    nameMr: 'गावठाण',
+    nameHi: 'गांवठाण',
+    nameEn: 'Old Village Gaothan',
+    fullNameMr: 'वॉर्ड २: गावठाण',
+    fullNameHi: 'वॉर्ड २: गांवठाण',
+    fullNameEn: 'Ward 2: Gaothan',
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z'
+  },
+  {
+    id: 'ward-shirur-03',
+    villageId: 'shirur-rural',
+    code: 'वॉर्ड ३',
+    nameMr: 'विठ्ठलवाडी',
+    nameHi: 'विट्ठलवाड़ी',
+    nameEn: 'Vitthalwadi',
+    fullNameMr: 'वॉर्ड ३: विठ्ठलवाडी',
+    fullNameHi: 'वॉर्ड ३: विट्ठलवाड़ी',
+    fullNameEn: 'Ward 3: Vitthalwadi',
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z'
+  },
+  {
+    id: 'ward-shirur-04',
+    villageId: 'shirur-rural',
+    code: 'वॉर्ड ४',
+    nameMr: 'स्टेशन रोड',
+    nameHi: 'स्टेशन रोड',
+    nameEn: 'Station Road',
+    fullNameMr: 'वॉर्ड ४: स्टेशन रोड',
+    fullNameHi: 'वॉर्ड ४: स्टेशन रोड',
+    fullNameEn: 'Ward 4: Station Road',
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z'
   }
 ];
 
@@ -634,7 +701,10 @@ const STORAGE_KEYS = {
   CURRENT_STAFF: 'gramreport_current_staff_session',
   OFFLINE_QUEUE: 'gramreport_offline_queue_v1',
   CURRENT_VILLAGE: 'gramreport_selected_village',
-  CURRENT_LANG: 'gramreport_language'
+  CURRENT_LANG: 'gramreport_language',
+  WARDS: 'gramreport_wards_v1',
+  STAFF_AUDIT: 'gramreport_staff_audit_v1',
+  WARD_AUDIT: 'gramreport_ward_audit_v1'
 };
 
 class StorageService {
@@ -664,6 +734,9 @@ class StorageService {
     }
     if (!localStorage.getItem(STORAGE_KEYS.STAFF_ACCOUNTS)) {
       localStorage.setItem(STORAGE_KEYS.STAFF_ACCOUNTS, JSON.stringify(DEMO_STAFF_ACCOUNTS));
+    }
+    if (!localStorage.getItem(STORAGE_KEYS.WARDS)) {
+      localStorage.setItem(STORAGE_KEYS.WARDS, JSON.stringify(INITIAL_WARDS));
     }
     // Default demo resident session for seamless out-of-the-box exploration
     if (!localStorage.getItem(STORAGE_KEYS.CURRENT_RESIDENT)) {
@@ -900,49 +973,471 @@ class StorageService {
     return count;
   }
 
-  // --- STAFF PROVISIONING & SESSIONS ---
-  getStaffAccounts(): StaffUser[] {
+  // --- STAFF PROVISIONING, MANAGEMENT & SESSIONS ---
+  isAdminStaff(staff?: StaffUser | null): boolean {
+    if (!staff) return false;
+    return staff.role === 'panchayat_admin' || staff.role === 'admin' || staff.role === 'sarpanch' || staff.role === 'gram_sevak';
+  }
+
+  getStaffAccounts(villageId?: string): StaffUser[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.STAFF_ACCOUNTS);
-      return data ? JSON.parse(data) : DEMO_STAFF_ACCOUNTS;
+      const list: StaffUser[] = data ? JSON.parse(data) : DEMO_STAFF_ACCOUNTS;
+      if (villageId) {
+        return list.filter(s => s.villageId === villageId || !s.villageId);
+      }
+      return list;
     } catch {
       return DEMO_STAFF_ACCOUNTS;
     }
   }
 
-  provisionStaffAccount(
+  addStaffAccount(
     adminStaff: StaffUser,
-    newStaffData: {
+    data: {
       name: string;
       role: 'panchayat_admin' | 'panchayat_staff' | 'water_manager';
       department: string;
       villageId: string;
     }
-  ): StaffUser {
-    if (adminStaff.role !== 'panchayat_admin' && adminStaff.role !== 'admin' && adminStaff.role !== 'sarpanch' && adminStaff.role !== 'gram_sevak') {
-      throw new Error('केवळ पंचायत ॲडमिन कर्मचारी खाते तयार करू शकतात.');
+  ): { staff?: StaffUser; temporaryPasscode?: string; error?: string } {
+    if (!this.isAdminStaff(adminStaff)) {
+      return { error: 'केवळ अधिकृत पंचायत ॲडमिन नवीन कर्मचारी खाते जोडू शकतात.' };
+    }
+
+    if (!data.name.trim()) {
+      return { error: 'कृपया कर्मचाऱ्याचे पूर्ण नाव प्रविष्ट करा.' };
     }
 
     const accounts = this.getStaffAccounts();
     const count = accounts.length + 1;
-    const staffId = `GP-S-${String(count * 10 + 2).padStart(5, '0')}`;
+    const staffId = `GP-S-${String(count * 10 + 3).padStart(5, '0')}`;
+    const temporaryPasscode = Math.floor(100000 + Math.random() * 900000).toString();
+
+    const roleTitles = {
+      panchayat_admin: { mr: 'पंचायत ॲडमिन', en: 'Panchayat Admin' },
+      panchayat_staff: { mr: 'पंचायत कर्मचारी', en: 'Panchayat Staff' },
+      water_manager: { mr: 'पाणीपुरवठा व्यवस्थापक', en: 'Water Manager' }
+    };
+
     const newStaff: StaffUser = {
-      id: `staff-prov-${Date.now()}`,
+      id: `staff-${Date.now()}`,
       staffId,
       authUid: `staff-auth-${Date.now()}`,
-      name: newStaffData.name.trim(),
-      role: newStaffData.role,
-      roleTitleMr: newStaffData.role === 'water_manager' ? 'पाणीपुरवठा व्यवस्थापक' : newStaffData.role === 'panchayat_admin' ? 'पंचायत ॲडमिन' : 'पंचायत कर्मचारी',
-      roleTitleEn: newStaffData.role === 'water_manager' ? 'Water Manager' : newStaffData.role === 'panchayat_admin' ? 'Panchayat Admin' : 'Panchayat Staff',
-      villageId: newStaffData.villageId,
-      department: newStaffData.department,
+      name: data.name.trim(),
+      role: data.role,
+      roleTitleMr: roleTitles[data.role].mr,
+      roleTitleEn: roleTitles[data.role].en,
+      villageId: data.villageId,
+      department: data.department.trim() || 'सामान्य प्रशासन',
       provisionedBy: `${adminStaff.name} (${adminStaff.staffId || adminStaff.id})`,
-      provisionedAt: new Date().toISOString()
+      provisionedAt: new Date().toISOString(),
+      isActive: true,
+      passcodeHash: temporaryPasscode,
+      mustChangePasscode: true
     };
 
     accounts.push(newStaff);
     localStorage.setItem(STORAGE_KEYS.STAFF_ACCOUNTS, JSON.stringify(accounts));
-    return newStaff;
+
+    this.logStaffAudit({
+      actorStaffId: adminStaff.staffId || adminStaff.id,
+      actorName: adminStaff.name,
+      targetStaffId: newStaff.staffId,
+      targetName: newStaff.name,
+      action: 'created',
+      details: `नवीन कर्मचारी खाते तयार केले (${newStaff.roleTitleMr}, ${newStaff.department})`
+    });
+
+    return { staff: newStaff, temporaryPasscode };
+  }
+
+  updateStaffAccount(
+    adminStaff: StaffUser,
+    staffId: string,
+    updates: {
+      name?: string;
+      role?: StaffUser['role'];
+      department?: string;
+    }
+  ): { staff?: StaffUser; error?: string } {
+    if (!this.isAdminStaff(adminStaff)) {
+      return { error: 'केवळ अधिकृत पंचायत ॲडमिन कर्मचारी माहिती अद्यतनित करू शकतात.' };
+    }
+
+    const accounts = this.getStaffAccounts();
+    const index = accounts.findIndex(s => s.id === staffId || s.staffId === staffId);
+    if (index === -1) {
+      return { error: 'कर्मचारी खाते आढळले नाही.' };
+    }
+
+    const current = accounts[index];
+    const roleTitles: Record<string, { mr: string; en: string }> = {
+      panchayat_admin: { mr: 'पंचायत ॲडमिन', en: 'Panchayat Admin' },
+      panchayat_staff: { mr: 'पंचायत कर्मचारी', en: 'Panchayat Staff' },
+      water_manager: { mr: 'पाणीपुरवठा व्यवस्थापक', en: 'Water Manager' },
+      sarpanch: { mr: 'सरपंच', en: 'Village Sarpanch' },
+      gram_sevak: { mr: 'ग्रामसेवक / पंचायत अधिकारी', en: 'Gram Sevak' },
+      staff: { mr: 'पंचायत कर्मचारी', en: 'Staff' },
+      admin: { mr: 'प्रशासक', en: 'Admin' }
+    };
+
+    const detailsArr: string[] = [];
+    if (updates.name && updates.name.trim() !== current.name) {
+      detailsArr.push(`नाव: ${current.name} → ${updates.name.trim()}`);
+      current.name = updates.name.trim();
+    }
+    if (updates.role && updates.role !== current.role) {
+      detailsArr.push(`भूमिका: ${current.role} → ${updates.role}`);
+      current.role = updates.role;
+      if (roleTitles[updates.role]) {
+        current.roleTitleMr = roleTitles[updates.role].mr;
+        current.roleTitleEn = roleTitles[updates.role].en;
+      }
+    }
+    if (updates.department && updates.department.trim() !== current.department) {
+      detailsArr.push(`विभाग: ${current.department} → ${updates.department.trim()}`);
+      current.department = updates.department.trim();
+    }
+
+    accounts[index] = current;
+    localStorage.setItem(STORAGE_KEYS.STAFF_ACCOUNTS, JSON.stringify(accounts));
+
+    this.logStaffAudit({
+      actorStaffId: adminStaff.staffId || adminStaff.id,
+      actorName: adminStaff.name,
+      targetStaffId: current.staffId,
+      targetName: current.name,
+      action: 'updated',
+      details: detailsArr.join(', ') || 'माहिती अद्यतनित केली'
+    });
+
+    return { staff: current };
+  }
+
+  setStaffStatus(
+    adminStaff: StaffUser,
+    staffId: string,
+    isActive: boolean
+  ): { staff?: StaffUser; error?: string } {
+    if (!this.isAdminStaff(adminStaff)) {
+      return { error: 'केवळ अधिकृत पंचायत ॲडमिन कर्मचारी स्थिती बदलू शकतात.' };
+    }
+
+    const accounts = this.getStaffAccounts();
+    const index = accounts.findIndex(s => s.id === staffId || s.staffId === staffId);
+    if (index === -1) {
+      return { error: 'कर्मचारी खाते आढळले नाही.' };
+    }
+
+    const current = accounts[index];
+    if (!isActive && (current.id === adminStaff.id || current.staffId === adminStaff.staffId)) {
+      return { error: 'तुम्ही तुमचे स्वतःचे ॲडमिन खाते निष्क्रिय करू शकत नाही.' };
+    }
+
+    current.isActive = isActive;
+    accounts[index] = current;
+    localStorage.setItem(STORAGE_KEYS.STAFF_ACCOUNTS, JSON.stringify(accounts));
+
+    this.logStaffAudit({
+      actorStaffId: adminStaff.staffId || adminStaff.id,
+      actorName: adminStaff.name,
+      targetStaffId: current.staffId,
+      targetName: current.name,
+      action: isActive ? 'activated' : 'deactivated',
+      details: isActive ? 'खाते सक्रिय केले (Activated)' : 'खाते निष्क्रिय केले (Deactivated)'
+    });
+
+    return { staff: current };
+  }
+
+  resetStaffPasscode(
+    adminStaff: StaffUser,
+    staffId: string
+  ): { temporaryPasscode?: string; staff?: StaffUser; error?: string } {
+    if (!this.isAdminStaff(adminStaff)) {
+      return { error: 'केवळ अधिकृत पंचायत ॲडमिन पासकोड रीसेट करू शकतात.' };
+    }
+
+    const accounts = this.getStaffAccounts();
+    const index = accounts.findIndex(s => s.id === staffId || s.staffId === staffId);
+    if (index === -1) {
+      return { error: 'कर्मचारी खाते आढळले नाही.' };
+    }
+
+    const current = accounts[index];
+    const temporaryPasscode = Math.floor(100000 + Math.random() * 900000).toString();
+
+    current.passcodeHash = temporaryPasscode;
+    current.mustChangePasscode = true;
+    current.lastPasscodeResetAt = new Date().toISOString();
+    current.lastPasscodeResetBy = `${adminStaff.name} (${adminStaff.staffId || adminStaff.id})`;
+
+    accounts[index] = current;
+    localStorage.setItem(STORAGE_KEYS.STAFF_ACCOUNTS, JSON.stringify(accounts));
+
+    this.logStaffAudit({
+      actorStaffId: adminStaff.staffId || adminStaff.id,
+      actorName: adminStaff.name,
+      targetStaffId: current.staffId,
+      targetName: current.name,
+      action: 'passcode_reset',
+      details: 'अस्थायी पासकोड तयार केला व पुढील लॉगिन वेळी बदलणे अनिवार्य केले'
+    });
+
+    return { temporaryPasscode, staff: current };
+  }
+
+  getStaffAuditLogs(villageId?: string): StaffAuditLog[] {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.STAFF_AUDIT);
+      const logs: StaffAuditLog[] = data ? JSON.parse(data) : [];
+      return logs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    } catch {
+      return [];
+    }
+  }
+
+  private logStaffAudit(entry: Omit<StaffAuditLog, 'id' | 'timestamp'>) {
+    try {
+      const logs = this.getStaffAuditLogs();
+      logs.unshift({
+        id: `aud-st-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toISOString(),
+        ...entry
+      });
+      localStorage.setItem(STORAGE_KEYS.STAFF_AUDIT, JSON.stringify(logs.slice(0, 100)));
+    } catch {
+      // Safe fallback
+    }
+  }
+
+  // --- WARD / AREA MANAGEMENT ---
+  getWards(villageId: string, includeInactive: boolean = false): WardArea[] {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.WARDS);
+      const list: WardArea[] = data ? JSON.parse(data) : INITIAL_WARDS;
+      const villageWards = list.filter(w => w.villageId === villageId || !w.villageId);
+      if (includeInactive) return villageWards;
+      return villageWards.filter(w => w.isActive);
+    } catch {
+      return includeInactive ? INITIAL_WARDS : INITIAL_WARDS.filter(w => w.isActive);
+    }
+  }
+
+  getActiveWardNames(villageId: string, lang: Language = 'mr'): string[] {
+    const activeWards = this.getWards(villageId, false);
+    return activeWards.map(w => {
+      if (lang === 'hi') return w.fullNameHi || w.fullNameMr;
+      if (lang === 'en') return w.fullNameEn || w.fullNameMr;
+      return w.fullNameMr;
+    });
+  }
+
+  getWardUsage(villageId: string, wardFullName: string): { residentCount: number; complaintCount: number } {
+    const residents = this.getResidentAccounts().filter(r => r.villageId === villageId);
+    const complaints = this.getAllComplaints().filter(c => c.villageId === villageId);
+
+    const target = wardFullName.toLowerCase();
+    const code = wardFullName.split(':')[0]?.trim().toLowerCase();
+
+    const residentCount = residents.filter(r => {
+      const rw = r.ward.toLowerCase();
+      return rw.includes(target) || (code && rw.includes(code));
+    }).length;
+
+    const complaintCount = complaints.filter(c => {
+      const cw = c.ward.toLowerCase();
+      return cw.includes(target) || (code && cw.includes(code));
+    }).length;
+
+    return { residentCount, complaintCount };
+  }
+
+  addWard(
+    adminStaff: StaffUser,
+    data: {
+      code: string;
+      nameMr: string;
+      nameHi?: string;
+      nameEn?: string;
+      villageId: string;
+    }
+  ): { ward?: WardArea; error?: string } {
+    if (!this.isAdminStaff(adminStaff)) {
+      return { error: 'केवळ अधिकृत पंचायत ॲडमिन प्रभाग जोडू शकतात.' };
+    }
+
+    const cleanCode = data.code.trim();
+    const cleanNameMr = data.nameMr.trim();
+    if (!cleanCode || !cleanNameMr) {
+      return { error: 'कृपया वॉर्ड क्रमांक/कोड व नाव दोन्ही प्रविष्ट करा.' };
+    }
+
+    const allWards = this.getWards(data.villageId, true);
+    // Duplicate prevention
+    const existing = allWards.find(w => 
+      w.code.toLowerCase() === cleanCode.toLowerCase() ||
+      w.nameMr.toLowerCase() === cleanNameMr.toLowerCase()
+    );
+    if (existing) {
+      return { error: `या गावात '${cleanCode}' अथवा '${cleanNameMr}' नावाने आधीच प्रभाग अस्तित्वात आहे.` };
+    }
+
+    const fullNameMr = `${cleanCode}: ${cleanNameMr}`;
+    const fullNameHi = `${cleanCode}: ${data.nameHi?.trim() || cleanNameMr}`;
+    const fullNameEn = `${cleanCode}: ${data.nameEn?.trim() || cleanNameMr}`;
+
+    const newWard: WardArea = {
+      id: `ward-${data.villageId}-${Date.now()}`,
+      villageId: data.villageId,
+      code: cleanCode,
+      nameMr: cleanNameMr,
+      nameHi: data.nameHi?.trim(),
+      nameEn: data.nameEn?.trim(),
+      fullNameMr,
+      fullNameHi,
+      fullNameEn,
+      isActive: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    allWards.push(newWard);
+    localStorage.setItem(STORAGE_KEYS.WARDS, JSON.stringify(allWards));
+
+    this.logWardAudit({
+      actorStaffId: adminStaff.staffId || adminStaff.id,
+      actorName: adminStaff.name,
+      wardId: newWard.id,
+      wardFullName: newWard.fullNameMr,
+      action: 'created',
+      details: `नवीन प्रभाग जोडला: ${newWard.fullNameMr}`
+    });
+
+    return { ward: newWard };
+  }
+
+  updateWard(
+    adminStaff: StaffUser,
+    wardId: string,
+    updates: {
+      code?: string;
+      nameMr?: string;
+      nameHi?: string;
+      nameEn?: string;
+    }
+  ): { ward?: WardArea; error?: string } {
+    if (!this.isAdminStaff(adminStaff)) {
+      return { error: 'केवळ अधिकृत पंचायत ॲडमिन प्रभाग अद्यतनित करू शकतात.' };
+    }
+
+    const data = localStorage.getItem(STORAGE_KEYS.WARDS);
+    const allWards: WardArea[] = data ? JSON.parse(data) : INITIAL_WARDS;
+    const index = allWards.findIndex(w => w.id === wardId);
+    if (index === -1) {
+      return { error: 'प्रभाग आढळला नाही.' };
+    }
+
+    const current = allWards[index];
+    const newCode = updates.code?.trim() || current.code;
+    const newNameMr = updates.nameMr?.trim() || current.nameMr;
+
+    // Check duplicate code/name with others
+    const duplicate = allWards.find(w => 
+      w.id !== wardId && 
+      (w.code.toLowerCase() === newCode.toLowerCase() && w.nameMr.toLowerCase() === newNameMr.toLowerCase())
+    );
+    if (duplicate) {
+      return { error: `या गावात '${newCode}: ${newNameMr}' नावाने आधीच दुसरा प्रभाग अस्तित्वात आहे.` };
+    }
+
+    const oldFullName = current.fullNameMr;
+    current.code = newCode;
+    current.nameMr = newNameMr;
+    if (updates.nameHi !== undefined) current.nameHi = updates.nameHi.trim() || undefined;
+    if (updates.nameEn !== undefined) current.nameEn = updates.nameEn.trim() || undefined;
+
+    current.fullNameMr = `${newCode}: ${newNameMr}`;
+    current.fullNameHi = `${newCode}: ${current.nameHi || newNameMr}`;
+    current.fullNameEn = `${newCode}: ${current.nameEn || newNameMr}`;
+    current.updatedAt = new Date().toISOString();
+
+    allWards[index] = current;
+    localStorage.setItem(STORAGE_KEYS.WARDS, JSON.stringify(allWards));
+
+    this.logWardAudit({
+      actorStaffId: adminStaff.staffId || adminStaff.id,
+      actorName: adminStaff.name,
+      wardId: current.id,
+      wardFullName: current.fullNameMr,
+      action: 'renamed',
+      details: `प्रभाग नाव बदलले: ${oldFullName} → ${current.fullNameMr} (भूतकाळातील तक्रारींचे मूळ संदर्भ जतन राहिले आहेत)`
+    });
+
+    return { ward: current };
+  }
+
+  setWardStatus(
+    adminStaff: StaffUser,
+    wardId: string,
+    isActive: boolean
+  ): { ward?: WardArea; error?: string; usageStats?: { residentCount: number; complaintCount: number } } {
+    if (!this.isAdminStaff(adminStaff)) {
+      return { error: 'केवळ अधिकृत पंचायत ॲडमिन प्रभाग स्थिती बदलू शकतात.' };
+    }
+
+    const data = localStorage.getItem(STORAGE_KEYS.WARDS);
+    const allWards: WardArea[] = data ? JSON.parse(data) : INITIAL_WARDS;
+    const index = allWards.findIndex(w => w.id === wardId);
+    if (index === -1) {
+      return { error: 'प्रभाग आढळला नाही.' };
+    }
+
+    const current = allWards[index];
+    const usageStats = this.getWardUsage(current.villageId, current.fullNameMr);
+
+    current.isActive = isActive;
+    current.updatedAt = new Date().toISOString();
+    allWards[index] = current;
+    localStorage.setItem(STORAGE_KEYS.WARDS, JSON.stringify(allWards));
+
+    this.logWardAudit({
+      actorStaffId: adminStaff.staffId || adminStaff.id,
+      actorName: adminStaff.name,
+      wardId: current.id,
+      wardFullName: current.fullNameMr,
+      action: isActive ? 'activated' : 'deactivated',
+      details: isActive 
+        ? `प्रभाग पुन्हा सक्रिय केला (${current.fullNameMr})` 
+        : `प्रभाग निष्क्रिय केला (${current.fullNameMr}) - संदर्भ: ${usageStats.residentCount} नागरिक, ${usageStats.complaintCount} तक्रारी`
+    });
+
+    return { ward: current, usageStats };
+  }
+
+  getWardAuditLogs(villageId?: string): WardAuditLog[] {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.WARD_AUDIT);
+      const logs: WardAuditLog[] = data ? JSON.parse(data) : [];
+      return logs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    } catch {
+      return [];
+    }
+  }
+
+  private logWardAudit(entry: Omit<WardAuditLog, 'id' | 'timestamp'>) {
+    try {
+      const logs = this.getWardAuditLogs();
+      logs.unshift({
+        id: `aud-wd-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toISOString(),
+        ...entry
+      });
+      localStorage.setItem(STORAGE_KEYS.WARD_AUDIT, JSON.stringify(logs.slice(0, 100)));
+    } catch {
+      // Safe fallback
+    }
   }
 
   // Create new complaint

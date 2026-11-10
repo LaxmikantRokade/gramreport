@@ -14,7 +14,9 @@ import {
   LogOut,
   Building2,
   Calendar,
-  Droplets
+  Droplets,
+  Users,
+  ShieldAlert
 } from 'lucide-react';
 
 interface StaffDashboardProps {
@@ -25,6 +27,8 @@ interface StaffDashboardProps {
   onSelectComplaint: (complaint: Complaint) => void;
   onLogout: () => void;
   onNavigateWaterDesk?: () => void;
+  onNavigateStaffManagement?: () => void;
+  onNavigateWardManagement?: () => void;
 }
 
 export const StaffDashboard: React.FC<StaffDashboardProps> = ({
@@ -34,7 +38,9 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   lang,
   onSelectComplaint,
   onLogout,
-  onNavigateWaterDesk
+  onNavigateWaterDesk,
+  onNavigateStaffManagement,
+  onNavigateWardManagement
 }) => {
   const t = translations[lang];
 
@@ -192,6 +198,70 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           <span className="text-[10px] text-slate-500 mt-0.5 block">तातडीचे / मुदत पार</span>
         </div>
       </div>
+
+      {/* Admin Controls Section (Restricted strictly to Panchayat Admin role) */}
+      {staffUser.role === 'panchayat_admin' && (
+        <div className="card-tactile p-3.5 bg-gradient-to-r from-[#FAF8F5] to-emerald-50/50 border border-amber-300/80 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-xs font-black text-[#0F3822]">
+              <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+              <span>{t.adminSection}</span>
+              <span className="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.2 rounded border border-amber-200">
+                Panchayat Admin
+              </span>
+            </div>
+            <span className="text-[10px] text-slate-500">
+              {lang === 'mr' ? 'अधिकृत ग्रामपंचायत प्रशासन' : 'Village Administration'}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {onNavigateStaffManagement && (
+              <button
+                onClick={onNavigateStaffManagement}
+                className="p-3 rounded-xl bg-white border border-slate-200 hover:border-[#1E834B] hover:shadow-sm text-left flex items-center justify-between group cursor-pointer transition-all"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-emerald-100 text-[#0F3822] flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                    <Users className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-black text-slate-900 group-hover:text-[#1E834B]">
+                      {t.staffManagementNav}
+                    </h4>
+                    <p className="text-[10px] text-slate-500 mt-0.5">
+                      {lang === 'mr' ? 'कर्मचारी खाती, भूमिका व पासकोड' : 'Accounts, roles & passcodes'}
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 group-hover:text-[#1E834B] transition-all" />
+              </button>
+            )}
+
+            {onNavigateWardManagement && (
+              <button
+                onClick={onNavigateWardManagement}
+                className="p-3 rounded-xl bg-white border border-slate-200 hover:border-[#1E834B] hover:shadow-sm text-left flex items-center justify-between group cursor-pointer transition-all"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-900 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                    <MapPin className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs font-black text-slate-900 group-hover:text-[#1E834B]">
+                      {t.wardManagementNav}
+                    </h4>
+                    <p className="text-[10px] text-slate-500 mt-0.5">
+                      {lang === 'mr' ? 'प्रभाग यादी व सक्रिय स्थिती' : 'Wards, areas & active status'}
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 group-hover:text-[#1E834B] transition-all" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Water Supply Desk Shortcut */}
       {onNavigateWaterDesk && (

@@ -47,11 +47,12 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
   const t = translations[lang];
 
   // Form State
+  const activeWards = storage.getActiveWardNames(village.id, lang);
   const [category, setCategory] = useState<ComplaintCategory>('road');
   const [priority, setPriority] = useState<PriorityLevel>('normal');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [ward, setWard] = useState(village.wards[0] || '');
+  const [ward, setWard] = useState(activeWards[0] || '');
   const [landmark, setLandmark] = useState('');
   
   // Media State & Input Refs
@@ -444,15 +445,21 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
               <label className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-1.5">
                 {t.wardLabel} <span className="text-red-500">*</span>
               </label>
-              <select
-                value={ward}
-                onChange={(e) => setWard(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 bg-[#FDFCFB] focus:outline-none focus:ring-2 focus:ring-[#1E834B]"
-              >
-                {village.wards.map((w) => (
-                  <option key={w} value={w}>{w}</option>
-                ))}
-              </select>
+              {activeWards.length > 0 ? (
+                <select
+                  value={ward}
+                  onChange={(e) => setWard(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 bg-[#FDFCFB] focus:outline-none focus:ring-2 focus:ring-[#1E834B]"
+                >
+                  {activeWards.map((w) => (
+                    <option key={w} value={w}>{w}</option>
+                  ))}
+                </select>
+              ) : (
+                <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-800">
+                  {t.noWardsFound}
+                </div>
+              )}
             </div>
             <div>
               <label className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-1.5">

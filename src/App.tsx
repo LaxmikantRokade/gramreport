@@ -27,6 +27,8 @@ import { StaffComplaintDetail } from './components/staff/StaffComplaintDetail';
 import { StaffAnnouncements } from './components/staff/StaffAnnouncements';
 import { WaterManagerDashboard } from './components/water/WaterManagerDashboard';
 import { CreateEditWaterSchedule } from './components/water/CreateEditWaterSchedule';
+import { StaffManagement } from './components/admin/StaffManagement';
+import { WardManagement } from './components/admin/WardManagement';
 import { VillageSelectorModal } from './components/shared/VillageSelectorModal';
 import { RoleSwitcherModal } from './components/shared/RoleSwitcherModal';
 import { OfflineNoticeBar } from './components/shared/OfflineNoticeBar';
@@ -83,12 +85,28 @@ export const App: React.FC = () => {
 
   // Route Guard check: Prevent unauthorized access to staff routes
   useEffect(() => {
-    const staffOnlyTabs = ['staff_dashboard', 'staff_detail', 'staff_announcements', 'water_dashboard', 'water_form'];
+    const staffOnlyTabs = [
+      'staff_dashboard', 
+      'staff_detail', 
+      'staff_announcements', 
+      'water_dashboard', 
+      'water_form',
+      'admin_staff',
+      'admin_wards'
+    ];
+
     if (staffOnlyTabs.includes(currentTab)) {
       if (currentRole !== 'staff' || !staffUser) {
         // Enforce route guard: redirect to login
         setLoginInitialPath('staff');
         setCurrentTab('login');
+      } else if (['admin_staff', 'admin_wards'].includes(currentTab) && !storage.isAdminStaff(staffUser)) {
+        // Enforce Panchayat Admin route guard: only authorized admins can access staff & ward management
+        if (staffUser.role === 'water_manager') {
+          setCurrentTab('water_dashboard');
+        } else {
+          setCurrentTab('staff_dashboard');
+        }
       } else if (staffUser.role === 'water_manager' && ['staff_dashboard', 'staff_detail', 'staff_announcements'].includes(currentTab)) {
         // Enforce Water Manager role guard: redirect to water dashboard
         setCurrentTab('water_dashboard');
@@ -422,6 +440,34 @@ export const App: React.FC = () => {
             onSelectComplaint={handleSelectComplaintForDetail}
             onLogout={handleStaffLogout}
             onNavigateWaterDesk={() => setCurrentTab('water_dashboard')}
+            onNavigateStaffManagement={() => setCurrentTab('admin_staff')}
+            onNavigateWardManagement={() => setCurrentTab('admin_wards')}
+          />
+        )}
+
+        {/* PANCHAYAT ADMIN: STAFF MANAGEMENT */}
+        {currentRole === 'staff' && staffUser && currentTab === 'admin_staff' && storage.isAdminStaff(staffUser) && (
+          <StaffManagement
+            currentStaff={staffUser}
+            village={village}
+            lang={lang}
+            onBack={() => {
+              refreshData();
+              setCurrentTab('staff_dashboard');
+            }}
+          />
+        )}
+
+        {/* PANCHAYAT ADMIN: WARD MANAGEMENT */}
+        {currentRole === 'staff' && staffUser && currentTab === 'admin_wards' && storage.isAdminStaff(staffUser) && (
+          <WardManagement
+            currentStaff={staffUser}
+            village={village}
+            lang={lang}
+            onBack={() => {
+              refreshData();
+              setCurrentTab('staff_dashboard');
+            }}
           />
         )}
 

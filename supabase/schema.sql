@@ -37,6 +37,10 @@ CREATE TABLE IF NOT EXISTS public.staff_users (
     village_id VARCHAR(100) NOT NULL,
     department VARCHAR(150) NOT NULL,
     provisioned_by VARCHAR(255),
+    is_active BOOLEAN DEFAULT TRUE,
+    must_change_passcode BOOLEAN DEFAULT FALSE,
+    last_passcode_reset_at TIMESTAMPTZ,
+    last_passcode_reset_by VARCHAR(255),
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -130,6 +134,51 @@ CREATE TABLE IF NOT EXISTS public.village_updates (
     published_at TIMESTAMPTZ DEFAULT NOW()
 );
 
+-- 6. WARDS & AREAS TABLE
+CREATE TABLE IF NOT EXISTS public.wards (
+    id VARCHAR(64) PRIMARY KEY,
+    village_id VARCHAR(100) NOT NULL,
+    code VARCHAR(50) NOT NULL,
+    name_mr VARCHAR(255) NOT NULL,
+    name_hi VARCHAR(255),
+    name_en VARCHAR(255),
+    full_name_mr VARCHAR(255) NOT NULL,
+    full_name_hi VARCHAR(255),
+    full_name_en VARCHAR(255),
+    is_active BOOLEAN DEFAULT TRUE,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT unique_village_ward_code UNIQUE (village_id, code)
+);
+
+CREATE INDEX IF NOT EXISTS idx_wards_village_active ON public.wards(village_id, is_active);
+
+-- 7. STAFF AUDIT LOGS (APPEND-ONLY)
+CREATE TABLE IF NOT EXISTS public.staff_audit_logs (
+    id VARCHAR(64) PRIMARY KEY,
+    village_id VARCHAR(100) NOT NULL,
+    actor_staff_id VARCHAR(32) NOT NULL,
+    actor_name VARCHAR(255) NOT NULL,
+    target_staff_id VARCHAR(32) NOT NULL,
+    target_name VARCHAR(255) NOT NULL,
+    action VARCHAR(50) NOT NULL,
+    details TEXT NOT NULL,
+    timestamp TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 8. WARD AUDIT LOGS (APPEND-ONLY)
+CREATE TABLE IF NOT EXISTS public.ward_audit_logs (
+    id VARCHAR(64) PRIMARY KEY,
+    village_id VARCHAR(100) NOT NULL,
+    actor_staff_id VARCHAR(32) NOT NULL,
+    actor_name VARCHAR(255) NOT NULL,
+    ward_id VARCHAR(64) NOT NULL,
+    ward_full_name VARCHAR(255) NOT NULL,
+    action VARCHAR(50) NOT NULL,
+    details TEXT NOT NULL,
+    timestamp TIMESTAMPTZ DEFAULT NOW()
+);
+
 -- ========================================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
 -- ========================================================
@@ -141,15 +190,18 @@ ALTER TABLE public.complaint_internal_notes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.complaint_public_updates ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.water_schedules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.village_updates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.wards ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.staff_audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ward_audit_logs ENABLE ROW LEVEL SECURITY;
 
 -- Helper function: Check if current authenticated user is a staff member
 CREATE OR REPLACE FUNCTION public.is_staff(check_village_id TEXT DEFAULT NULL)
 RETURNS BOOLEAN AS $$
 BEGIN
     IF check_village_id IS NULL THEN
-        RETURN EXISTS (SELECT 1 FROM public.staff_users WHERE auth_uid = auth.uid());
+        RETURN EXISTS (SELECT 1 FROM public.staff_users WHERE auth_uid = auth.uid() AND is_active = TRUE);
     ELSE
-        RETURN EXISTS (SELECT 1 FROM public.staff_users WHERE auth_uid = auth.uid() AND village_id = check_village_id);
+        RETURN EXISTS (SELECT 1 FROM public.staff_users WHERE auth_uid = auth.uid() AND village_id = check_village_id AND is_active = TRUE);
     END IF;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
@@ -162,7 +214,22 @@ BEGIN
         SELECT 1 FROM public.staff_users 
         WHERE auth_uid = auth.uid() 
           AND village_id = check_village_id 
+          AND is_active = TRUE
           AND (role = 'water_manager' OR role = 'panchayat_admin')
+    );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Helper function: Check if current authenticated user is a Panchayat Admin
+CREATE OR REPLACE FUNCTION public.is_panchayat_admin(check_village_id TEXT)
+RETURNS BOOLEAN AS $$
+BEGIN
+    RETURN EXISTS (
+        SELECT 1 FROM public.staff_users 
+        WHERE auth_uid = auth.uid() 
+          AND village_id = check_village_id 
+          AND is_active = TRUE
+          AND role = 'panchayat_admin'
     );
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
@@ -228,3 +295,31 @@ CREATE POLICY "Staff can manage village updates"
     ON public.village_updates FOR ALL
     USING (public.is_staff(village_id))
     WITH CHECK (public.is_staff(village_id));
+
+-- RLS: Wards & Areas
+CREATE POLICY "Active wards are readable by everyone"
+    ON public.wards FOR SELECT
+    USING (is_active = true OR public.is_staff(village_id));
+
+CREATE POLICY "Only Panchayat Admins can create and modify wards"
+    ON public.wards FOR ALL
+    USING (public.is_panchayat_admin(village_id))
+    WITH CHECK (public.is_panchayat_admin(village_id));
+
+-- RLS: Staff Accounts Management (Panchayat Admins only)
+CREATE POLICY "Only Panchayat Admins can insert or update staff accounts"
+    ON public.staff_users FOR ALL
+    USING (public.is_panchayat_admin(village_id))
+    WITH CHECK (public.is_panchayat_admin(village_id));
+
+-- RLS: Staff Audit Logs
+CREATE POLICY "Only Panchayat Admins can view and insert staff audit logs"
+    ON public.staff_audit_logs FOR ALL
+    USING (public.is_panchayat_admin(village_id))
+    WITH CHECK (public.is_panchayat_admin(village_id));
+
+-- RLS: Ward Audit Logs
+CREATE POLICY "Only Panchayat Admins can view and insert ward audit logs"
+    ON public.ward_audit_logs FOR ALL
+    USING (public.is_panchayat_admin(village_id))
+    WITH CHECK (public.is_panchayat_admin(village_id));

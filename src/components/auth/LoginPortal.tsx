@@ -57,10 +57,11 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
   const [loginError, setLoginError] = useState<string | null>(null);
 
   // Resident Sign Up Form
+  const activeWards = storage.getActiveWardNames(village.id, lang);
   const [signupName, setSignupName] = useState('');
   const [signupPhone, setSignupPhone] = useState('');
   const [signupLang, setSignupLang] = useState<Language>(lang);
-  const [signupWard, setSignupWard] = useState(village.wards[0] || '');
+  const [signupWard, setSignupWard] = useState(activeWards[0] || '');
   const [signupPassword, setSignupPassword] = useState('1234');
   const [isPhoneVerified, setIsPhoneVerified] = useState(false);
   const [signupError, setSignupError] = useState<string | null>(null);
@@ -182,8 +183,16 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
       return;
     }
 
-    if (staffPasscode.trim() !== '1234') {
-      setStaffError(lang === 'mr' ? 'चुकीचा सुरक्षा पासकोड (चाचणीसाठी 1234 वापरा).' : 'Invalid staff passcode (use 1234 for testing).');
+    if (staff.isActive === false) {
+      setStaffError(lang === 'mr' 
+        ? 'हे कर्मचारी खाते प्रशासकाद्वारे निष्क्रिय करण्यात आले आहे. कृपया पंचायत ॲडमिनशी संपर्क साधा.' 
+        : 'This staff account has been deactivated by administrator. Please contact Panchayat Admin.');
+      return;
+    }
+
+    const expectedPasscode = staff.passcodeHash || '1234';
+    if (staffPasscode.trim() !== expectedPasscode) {
+      setStaffError(lang === 'mr' ? 'चुकीचा सुरक्षा पासकोड.' : 'Invalid staff passcode.');
       return;
     }
 
@@ -474,15 +483,21 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                     <label className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-1.5">
                       {t.wardAreaLabel} <span className="text-red-500">*</span>
                     </label>
-                    <select
-                      value={signupWard}
-                      onChange={(e) => setSignupWard(e.target.value)}
-                      className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white font-semibold focus:outline-none focus:ring-2 focus:ring-[#1E834B]"
-                    >
-                      {village.wards.map(w => (
-                        <option key={w} value={w}>{w}</option>
-                      ))}
-                    </select>
+                    {activeWards.length > 0 ? (
+                      <select
+                        value={signupWard}
+                        onChange={(e) => setSignupWard(e.target.value)}
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white font-semibold focus:outline-none focus:ring-2 focus:ring-[#1E834B]"
+                      >
+                        {activeWards.map(w => (
+                          <option key={w} value={w}>{w}</option>
+                        ))}
+                      </select>
+                    ) : (
+                      <div className="p-2 bg-amber-50 rounded-xl border border-amber-200 text-[11px] text-amber-800">
+                        {t.noWardsFound}
+                      </div>
+                    )}
                   </div>
 
                   <div>
@@ -763,20 +778,25 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                     const isSelected = selectedStaffId === account.id;
                     const isWater = account.role === 'water_manager';
                     const isAdmin = account.role === 'panchayat_admin' || account.role === 'admin' || account.role === 'sarpanch' || account.role === 'gram_sevak';
+                    const isActive = account.isActive !== false;
 
                     return (
                       <div
                         key={account.id}
                         onClick={() => setSelectedStaffId(account.id)}
                         className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-                          isSelected
-                            ? 'border-[#1E834B] bg-[#E8F5E9] ring-2 ring-[#1E834B] shadow-sm'
-                            : 'border-slate-200 bg-white hover:border-slate-300'
+                          !isActive
+                            ? 'border-slate-200 bg-slate-50 opacity-60'
+                            : isSelected
+                              ? 'border-[#1E834B] bg-[#E8F5E9] ring-2 ring-[#1E834B] shadow-sm'
+                              : 'border-slate-200 bg-white hover:border-slate-300'
                         }`}
                       >
                         <div className="flex items-center gap-3">
                           <div className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold text-xs ${
-                            isWater ? 'bg-blue-100 text-blue-900' : isAdmin ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'
+                            !isActive 
+                              ? 'bg-slate-200 text-slate-600'
+                              : isWater ? 'bg-blue-100 text-blue-900' : isAdmin ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'
                           }`}>
                             {isWater ? <Droplets className="w-4 h-4" /> : isAdmin ? <Shield className="w-4 h-4" /> : <Building className="w-4 h-4" />}
                           </div>
@@ -788,6 +808,11 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                               <span className="text-[9px] font-mono font-bold bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded">
                                 {account.staffId || account.id}
                               </span>
+                              {!isActive && (
+                                <span className="text-[9px] font-bold bg-red-100 text-red-700 px-1 py-0.2 rounded">
+                                  {lang === 'mr' ? 'निष्क्रिय' : 'Inactive'}
+                                </span>
+                              )}
                             </div>
                             <span className="text-[11px] text-slate-500 block">
                               {account.roleTitleMr} • {account.department}
@@ -795,7 +820,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                           </div>
                         </div>
 
-                        {isSelected && (
+                        {isSelected && isActive && (
                           <UserCheck className="w-4 h-4 text-[#1E834B]" />
                         )}
                       </div>
@@ -815,8 +840,8 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                   placeholder={t.staffPasscodePlaceholder}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 bg-white font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#0F3822]"
                 />
-                <span className="text-[10px] text-slate-400 mt-1 block">
-                  चाचणीसाठी पूर्व-सेट पासकोड: <strong>1234</strong>
+                <span className="text-[10px] text-slate-500 mt-1 block">
+                  {lang === 'mr' ? 'सुरक्षा नियम: अधिकृत कर्मचाऱ्यांनी ॲडमिनकडून मिळालेला पासकोड प्रविष्ट करावा.' : 'Security Rule: Authorized staff should enter their provisioned security passcode.'}
                 </span>
               </div>
 
