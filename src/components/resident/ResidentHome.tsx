@@ -58,7 +58,7 @@ export const ResidentHome: React.FC<ResidentHomeProps> = ({
           </div>
 
           <h1 className="text-2xl font-black tracking-tight text-white leading-tight">
-            {t.greetingResident} <span className="text-amber-300">Hello!</span>
+            {t.greetingResident} <span className="text-amber-300">{lang === 'mr' ? 'ग्रामस्थ' : lang === 'hi' ? 'नागरिक' : 'Citizen'}</span>
           </h1>
           <p className="text-emerald-100 text-xs sm:text-sm mt-1 max-w-sm leading-relaxed">
             {t.residentWelcomeDesc}

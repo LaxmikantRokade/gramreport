@@ -48,7 +48,13 @@ export const TrackComplaint: React.FC<TrackComplaintProps> = ({
   const handleSearch = (queryToUse?: string) => {
     const q = (queryToUse || searchInput).trim();
     if (!q) {
-      setSearchError('कृपया तक्रार क्र. किंवा ट्रॅकिंग कोड प्रविष्ट करा.');
+      setSearchError(
+        lang === 'mr'
+          ? 'कृपया तक्रार क्र. किंवा ट्रॅकिंग कोड प्रविष्ट करा.'
+          : lang === 'hi'
+          ? 'कृपया शिकायत क्र. अथवा ट्रैकिंग कोड दर्ज करें।'
+          : 'Please enter a complaint ID or tracking token.'
+      );
       return;
     }
     setHasSearched(true);
@@ -59,7 +65,13 @@ export const TrackComplaint: React.FC<TrackComplaintProps> = ({
       setCurrentComplaint(found);
     } else {
       setCurrentComplaint(null);
-      setSearchError(`'${q}' क्रमांकाची तक्रार आढळली नाही. कृपया क्रमांक तपासा.`);
+      setSearchError(
+        lang === 'mr'
+          ? `'${q}' क्रमांकाची तक्रार आढळली नाही. कृपया क्रमांक तपासा.`
+          : lang === 'hi'
+          ? `'${q}' क्रमांक की शिकायत नहीं मिली। कृपया क्रमांक जांचें।`
+          : `No complaint found for '${q}'. Please verify the ID.`
+      );
     }
   };
 
@@ -127,7 +139,7 @@ export const TrackComplaint: React.FC<TrackComplaintProps> = ({
             {t.trackingTitle}
           </h1>
           <p className="text-xs text-slate-500">
-            नागरिक प्रगती अहवाल (Public Progress Tracker)
+            {lang === 'mr' ? 'नागरिक प्रगती अहवाल' : lang === 'hi' ? 'नागरिक प्रगति रिपोर्ट' : 'Citizen Progress Tracker'}
           </p>
         </div>
       </div>
@@ -153,7 +165,9 @@ export const TrackComplaint: React.FC<TrackComplaintProps> = ({
 
         {/* Quick chip buttons for sample reference IDs */}
         <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto text-[10px] text-slate-600">
-          <span className="font-bold text-slate-400 shrink-0">उदा. उदाहरणे:</span>
+          <span className="font-bold text-slate-400 shrink-0">
+            {lang === 'mr' ? 'उदा. नमुना ID:' : lang === 'hi' ? 'उदा. नमूना ID:' : 'e.g. Sample ID:'}
+          </span>
           {['#GR250421', '#GR250398', '#GR250210'].map((sampleId) => (
             <button
               key={sampleId}
@@ -242,8 +256,13 @@ export const TrackComplaint: React.FC<TrackComplaintProps> = ({
                 "{currentComplaint.publicUpdates[currentComplaint.publicUpdates.length - 1].message}"
               </p>
               <div className="flex items-center justify-between pt-1 border-t border-emerald-200/60 text-[10px] text-emerald-800">
-                <span>अधिकारी: <strong>{currentComplaint.publicUpdates[currentComplaint.publicUpdates.length - 1].author}</strong></span>
-                <span className="text-[9px] bg-emerald-100 text-emerald-900 px-1.5 py-0.5 rounded font-bold">नागरिक प्रगती</span>
+                <span>
+                  {lang === 'mr' ? 'अधिकारी:' : lang === 'hi' ? 'अधिकारी:' : 'Officer:'}{' '}
+                  <strong>{currentComplaint.publicUpdates[currentComplaint.publicUpdates.length - 1].author}</strong>
+                </span>
+                <span className="text-[9px] bg-emerald-100 text-emerald-900 px-1.5 py-0.5 rounded font-bold">
+                  {lang === 'mr' ? 'नागरिक प्रगती' : lang === 'hi' ? 'नागरिक प्रगति' : 'Public Progress'}
+                </span>
               </div>
             </div>
           )}
@@ -356,7 +375,13 @@ export const TrackComplaint: React.FC<TrackComplaintProps> = ({
           {/* Resident Privacy Verification Note */}
           <div className="p-2.5 rounded-xl bg-slate-100 text-[10px] text-slate-500 text-center flex items-center justify-center gap-1.5">
             <ShieldAlert className="w-3.5 h-3.5 text-slate-400" />
-            <span>गोपनीयता नियम: अंतर्गत कर्मचारी शेरे व इतर नागरिकांची माहिती सुरक्षितपणे लपविलेली आहे.</span>
+            <span>
+              {lang === 'mr'
+                ? 'गोपनीयता नियम: अंतर्गत कर्मचारी शेरे व इतर नागरिकांची वैयक्तिक माहिती सुरक्षितपणे लपविलेली आहे.'
+                : lang === 'hi'
+                ? 'गोपनीयता नियम: आंतरिक कर्मचारी टिप्पणियाँ व अन्य नागरिकों की व्यक्तिगत जानकारी सुरक्षित रूप से छिपाई गई है।'
+                : 'Privacy Rule: Internal staff notes and other citizens\' private details are strictly hidden.'}
+            </span>
           </div>
         </div>
       )}

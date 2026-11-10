@@ -102,7 +102,7 @@ export const translations = {
     complaintIdLabel: 'तक्रार क्रमांक',
     trackingTokenLabel: 'सुरक्षित ट्रॅकिंग कोड',
     copyIdSuccess: 'तक्रार क्रमांक कॉपी झाला!',
-    offlineNoticeSuccess: 'ही तक्रार तुमच्या डिव्हाइसवर जतन केली आहे — पंचायत कार्यालयाकडे नेटवर्क आल्यावर सादर केली जाईल.',
+    offlineNoticeSuccess: 'ही तक्रार तुमच्या डिव्हाइसवर स्थानिकरित्या जतन झाली असून अद्याप ग्रामपंचायतीकडे पोहोचलेली नाही.',
     trackComplaintBtn: 'तक्रार स्थिती पहा',
     backToHomeBtn: 'मुख्य पृष्ठावर जा',
     
@@ -348,7 +348,7 @@ export const translations = {
     complaintIdLabel: 'शिकायत क्रमांक',
     trackingTokenLabel: 'सुरक्षित ट्रैकिंग कोड',
     copyIdSuccess: 'शिकायत क्रमांक कॉपी हो गया!',
-    offlineNoticeSuccess: 'यह शिकायत आपके डिवाइस पर सुरक्षित है — नेटवर्क आने पर पंचायत को प्राप्त होगी।',
+    offlineNoticeSuccess: 'यह शिकायत आपके डिवाइस पर सुरक्षित है और अभी तक ग्राम पंचायत तक नहीं पहुँची है।',
     trackComplaintBtn: 'शिकायत की स्थिति देखें',
     backToHomeBtn: 'मुख्य पृष्ठ पर जाएँ',
     
@@ -588,7 +588,7 @@ export const translations = {
     complaintIdLabel: 'Complaint Reference ID',
     trackingTokenLabel: 'Private Tracking Token',
     copyIdSuccess: 'Complaint ID copied to clipboard!',
-    offlineNoticeSuccess: 'Saved on this device — not yet received by the Panchayat. It will sync automatically when back online.',
+    offlineNoticeSuccess: 'Saved locally on this device — NOT yet received by the Panchayat.',
     trackComplaintBtn: 'Track Complaint',
     backToHomeBtn: 'Back to Home',
     

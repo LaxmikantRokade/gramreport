@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Complaint, Language } from '../../types';
 import { translations } from '../../i18n/translations';
+import { isSupabaseConfigured } from '../../services/supabaseClient';
 import confetti from 'canvas-confetti';
-import { CheckCircle2, Copy, Check, Search, Home, WifiOff, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Copy, Check, Search, Home, WifiOff, ShieldCheck, AlertCircle } from 'lucide-react';
 
 interface ComplaintConfirmationProps {
   complaint: Complaint;
@@ -68,16 +69,36 @@ export const ComplaintConfirmation: React.FC<ComplaintConfirmationProps> = ({
 
         {/* Status explanation */}
         {isOfflineQueued ? (
-          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm text-left flex items-start gap-2.5">
+          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs sm:text-sm text-left flex items-start gap-2.5">
             <span className="text-lg">⚠️</span>
-            <p className="leading-relaxed">
-              <strong>{t.offlineNoticeSuccess}</strong>
-            </p>
+            <div className="space-y-1">
+              <p className="font-bold">
+                {t.offlineNoticeSuccess}
+              </p>
+              <p className="text-[11px] text-amber-800">
+                {lang === 'mr' 
+                  ? 'इंटरनेट कनेक्शन पूर्ववत होईपर्यंत तक्रार पंचायत कार्यालयात पोहोचलेली नाही.'
+                  : lang === 'hi'
+                  ? 'इंटरनेट कनेक्शन बहाल होने तक शिकायत पंचायत कार्यालय को प्राप्त नहीं हुई है।'
+                  : 'The complaint has NOT reached the Panchayat office until internet connection is restored.'}
+              </p>
+            </div>
           </div>
         ) : (
-          <p className="text-xs sm:text-sm text-slate-600 max-w-sm mx-auto">
-            आपली तक्रार ग्रामपंचायत नोंदवहीत सुरक्षितपणे नोंदवण्यात आली आहे.
-          </p>
+          <div className="space-y-2">
+            <p className="text-xs sm:text-sm text-slate-600 max-w-sm mx-auto">
+              {isSupabaseConfigured 
+                ? (lang === 'mr' ? 'आपली तक्रार ग्रामपंचायत नोंदवहीत सुरक्षितपणे नोंदवण्यात आली आहे.' : lang === 'hi' ? 'आपकी शिकायत ग्राम पंचायत में दर्ज कर ली गई है।' : 'Your complaint has been submitted to the Gram Panchayat.')
+                : (lang === 'mr' ? 'आपली तक्रार नोंदवली आहे आणि संदर्भ क्रमांक तयार झाला आहे.' : lang === 'hi' ? 'आपकी शिकायत दर्ज कर संदर्भ क्रमांक तैयार कर दिया गया है।' : 'Your complaint has been recorded and assigned a reference ID.')
+              }
+            </p>
+            {!isSupabaseConfigured && (
+              <div className="p-2.5 rounded-xl bg-amber-50/90 border border-amber-200 text-[11px] text-amber-900 text-left flex items-start gap-2 font-medium">
+                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>{t.demoNoticeAlert}</span>
+              </div>
+            )}
+          </div>
         )}
 
         {/* Reference ID Card */}

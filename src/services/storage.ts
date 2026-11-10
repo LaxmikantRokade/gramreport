@@ -1,4 +1,4 @@
-import { 
+import type { 
   Complaint, 
   ComplaintDraft, 
   Village, 
@@ -11,7 +11,7 @@ import {
   VillageUpdate,
   WaterScheduleStatus,
   WaterScheduleChangeAudit
-} from '../types';
+} from '../types/index.ts';
 
 export const DEMO_VILLAGES: Village[] = [
   {
@@ -616,6 +616,7 @@ class StorageService {
   }
 
   private init() {
+    if (typeof localStorage === 'undefined') return;
     if (!localStorage.getItem(STORAGE_KEYS.COMPLAINTS)) {
       localStorage.setItem(STORAGE_KEYS.COMPLAINTS, JSON.stringify(INITIAL_COMPLAINTS));
     }

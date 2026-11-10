@@ -1,6 +1,7 @@
 import React from 'react';
 import { Announcement, EmergencyContact, Language, Village } from '../../types';
 import { translations } from '../../i18n/translations';
+import { isSupabaseConfigured } from '../../services/supabaseClient';
 import { Bell, Phone, Clock, ShieldCheck, ArrowLeft, AlertCircle } from 'lucide-react';
 
 interface AnnouncementsViewProps {
@@ -35,7 +36,12 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
             {t.announcementsTitle} & {t.emergencyTitle}
           </h1>
           <p className="text-xs text-slate-500">
-            {village.nameMr} • ग्रामपंचायत अधिकृत माहिती
+            {village.nameMr} • {lang === 'mr' ? 'ग्रामपंचायत घोषणा व संपर्क' : lang === 'hi' ? 'ग्राम पंचायत सूचना एवं संपर्क' : 'Panchayat Notices & Contacts'}
+            {!isSupabaseConfigured && (
+              <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
+                {t.sampleNotice}
+              </span>
+            )}
           </p>
         </div>
       </div>
@@ -136,8 +142,16 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
                 </p>
                 <div className="text-[10px] text-slate-400 pt-2 border-t border-slate-100 flex items-center justify-between">
                   <span>जारीकर्ता: {ann.authorName}</span>
-                  <span className="flex items-center gap-1 text-emerald-700 font-semibold">
-                    <ShieldCheck className="w-3 h-3" /> अधिकृत सूचना
+                  <span className="flex items-center gap-1">
+                    {isSupabaseConfigured ? (
+                      <span className="text-emerald-700 font-semibold flex items-center gap-1">
+                        <ShieldCheck className="w-3 h-3 text-emerald-600" /> {t.verifiedPanchayat}
+                      </span>
+                    ) : (
+                      <span className="text-amber-800 bg-amber-100 font-bold px-1.5 py-0.5 rounded text-[9px]">
+                        {t.sampleNotice}
+                      </span>
+                    )}
                   </span>
                 </div>
               </div>

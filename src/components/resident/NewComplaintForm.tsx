@@ -192,7 +192,7 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
             lat: position.coords.latitude,
             lng: position.coords.longitude
           });
-          setLocationName(`${village.nameMr}, वॉर्ड ${ward.slice(0, 7)} (GPS Verified)`);
+          setLocationName(`${village.nameMr}, वॉर्ड ${ward.slice(0, 7)} (GPS)`);
           setIsDetectingLocation(false);
         },
         () => {
