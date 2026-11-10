@@ -50,7 +50,7 @@ export class SupabaseService {
 
     try {
       const cleanPhone = data.phone.replace(/\D/g, '');
-      const authEmail = `resident.${cleanPhone}@gramreport.local`;
+      const authEmail = `resident.${cleanPhone}@gramreport.org`;
 
       // 1. Create auth user in Supabase Auth
       const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -121,7 +121,7 @@ export class SupabaseService {
       let authEmail = '';
 
       if (/^\d{10}$/.test(cleanInput.replace(/\D/g, ''))) {
-        authEmail = `resident.${cleanInput.replace(/\D/g, '')}@gramreport.local`;
+        authEmail = `resident.${cleanInput.replace(/\D/g, '')}@gramreport.org`;
       } else {
         // Find auth user by friendly resident_id
         const { data: profile } = await supabase
@@ -131,7 +131,7 @@ export class SupabaseService {
           .maybeSingle();
 
         if (profile?.phone) {
-          authEmail = `resident.${profile.phone.replace(/\D/g, '')}@gramreport.local`;
+          authEmail = `resident.${profile.phone.replace(/\D/g, '')}@gramreport.org`;
         } else {
           return { error: 'निवासी ID किंवा मोबाईल क्रमांक आढळला नाही.' };
         }
@@ -197,7 +197,7 @@ export class SupabaseService {
       }
 
       // Sign in auth user using staff provisioned email
-      const staffAuthEmail = `staff.${staffRow.staff_id.toLowerCase().replace(/[^a-z0-9]/g, '')}@gramreport.local`;
+      const staffAuthEmail = `staff.${staffRow.staff_id.toLowerCase().replace(/[^a-z0-9]/g, '')}@gramreport.org`;
       const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
         email: staffAuthEmail,
         password: passcode
