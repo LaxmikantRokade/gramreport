@@ -15,20 +15,21 @@ const getEnvVar = (key: string): string | undefined => {
 };
 
 const supabaseUrl = getEnvVar('VITE_SUPABASE_URL');
-const supabaseAnonKey = getEnvVar('VITE_SUPABASE_ANON_KEY');
+const supabasePublishableKey = getEnvVar('VITE_SUPABASE_PUBLISHABLE_KEY') || getEnvVar('VITE_SUPABASE_ANON_KEY');
 
 // Truthful validation: only true if actual credentials are provided (not placeholders)
 export const isSupabaseConfigured = Boolean(
   supabaseUrl && 
-  supabaseAnonKey &&
+  supabasePublishableKey &&
   !supabaseUrl.includes('your-project') &&
-  !supabaseAnonKey.includes('your-anon-key')
+  !supabasePublishableKey.includes('your-anon-key') &&
+  !supabasePublishableKey.includes('your-publishable-key')
 );
 
-// Initialize Supabase Client with public anon key (protected by PostgreSQL Row Level Security)
+// Initialize Supabase Client with public publishable key (protected by PostgreSQL Row Level Security)
 // Secrets and service-role keys are never exposed in browser client code
 export const supabase: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl!, supabaseAnonKey!, {
+  ? createClient(supabaseUrl!, supabasePublishableKey!, {
       auth: {
         autoRefreshToken: true,
         persistSession: true,
