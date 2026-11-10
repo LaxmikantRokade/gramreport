@@ -1,7 +1,8 @@
 import React from 'react';
 import { Language, Village, StaffUser, ResidentAccount } from '../../types';
 import { translations } from '../../i18n/translations';
-import { Globe, Shield, MapPin, WifiOff, Users, UserCheck, User, LogIn } from 'lucide-react';
+import { isSupabaseConfigured, getBackendStatus } from '../../services/supabaseClient';
+import { Globe, Shield, MapPin, WifiOff, Users, UserCheck, User, LogIn, Database } from 'lucide-react';
 
 interface HeaderProps {
   currentLang: Language;
@@ -44,31 +45,49 @@ export const Header: React.FC<HeaderProps> = ({
     <header className="sticky top-0 z-40 bg-[#0F3822] text-white shadow-md border-b border-[#165634]">
       {/* Top micro slogan banner matching visual reference */}
       <div className="bg-[#0A2617] px-4 py-1 text-center text-[11px] font-medium tracking-wide text-[#86EFAC] flex items-center justify-between">
-        <span className="flex-1 text-center font-semibold">
+        <span className="flex-1 text-center font-semibold truncate px-2">
           {t.villageTagline}
         </span>
-        {/* Offline simulator toggle button */}
-        <button
-          onClick={onToggleOnline}
-          title="Click to simulate Online / Offline"
-          className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold transition-colors ${
-            isOnline 
-              ? 'bg-emerald-950/80 text-emerald-300 hover:bg-emerald-900' 
-              : 'bg-amber-500 text-black font-bold animate-pulse'
-          }`}
-        >
-          {isOnline ? (
-            <span className="flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              Online
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          {/* Backend Status indicator */}
+          <span 
+            title={getBackendStatus().statusMessage}
+            className={`text-[9px] font-bold px-1.5 py-0.5 rounded flex items-center gap-1 ${
+              isSupabaseConfigured 
+                ? 'bg-emerald-900 text-emerald-200 border border-emerald-700' 
+                : 'bg-amber-950/80 text-amber-300 border border-amber-800/80'
+            }`}
+          >
+            <span className={`w-1.5 h-1.5 rounded-full ${isSupabaseConfigured ? 'bg-emerald-400' : 'bg-amber-400'}`} />
+            <span className="hidden sm:inline">
+              {isSupabaseConfigured ? 'Supabase Live' : 'स्थानिक डेमो (Local Demo)'}
             </span>
-          ) : (
-            <span className="flex items-center gap-1">
-              <WifiOff className="w-3 h-3" />
-              Offline
-            </span>
-          )}
-        </button>
+          </span>
+
+          {/* Offline simulator toggle button */}
+          <button
+            onClick={onToggleOnline}
+            title="Click to simulate Online / Offline"
+            className={`flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold transition-colors ${
+              isOnline 
+                ? 'bg-emerald-950/80 text-emerald-300 hover:bg-emerald-900' 
+                : 'bg-amber-500 text-black font-bold animate-pulse'
+            }`}
+          >
+            {isOnline ? (
+              <span className="flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                Online
+              </span>
+            ) : (
+              <span className="flex items-center gap-1">
+                <WifiOff className="w-3 h-3" />
+                Offline
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
       {/* Main App Bar */}

@@ -1,24 +1,68 @@
-// Supabase client initialization with automatic local fallback detection
+import { createClient, SupabaseClient } from '@supabase/supabase-js';
+
+const getEnvVar = (key: string): string | undefined => {
+  try {
+    if (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env[key]) {
+      return import.meta.env[key];
+    }
+  } catch {
+    // fallback to process.env if in test environment
+  }
+  if (typeof process !== 'undefined' && process.env && process.env[key]) {
+    return process.env[key];
+  }
+  return undefined;
+};
+
+const supabaseUrl = getEnvVar('VITE_SUPABASE_URL');
+const supabaseAnonKey = getEnvVar('VITE_SUPABASE_ANON_KEY');
+
+// Truthful validation: only true if actual credentials are provided (not placeholders)
 export const isSupabaseConfigured = Boolean(
-  import.meta.env.VITE_SUPABASE_URL && 
-  import.meta.env.VITE_SUPABASE_ANON_KEY &&
-  !import.meta.env.VITE_SUPABASE_URL.includes('your-project')
+  supabaseUrl && 
+  supabaseAnonKey &&
+  !supabaseUrl.includes('your-project') &&
+  !supabaseAnonKey.includes('your-anon-key')
 );
+
+// Initialize Supabase Client with public anon key (protected by PostgreSQL Row Level Security)
+// Secrets and service-role keys are never exposed in browser client code
+export const supabase: SupabaseClient | null = isSupabaseConfigured
+  ? createClient(supabaseUrl!, supabaseAnonKey!, {
+      auth: {
+        autoRefreshToken: true,
+        persistSession: true,
+        detectSessionInUrl: true
+      }
+    })
+  : null;
 
 export interface BackendStatus {
   isConfigured: boolean;
   provider: 'supabase' | 'local_demo';
   statusMessage: string;
+  urlHost?: string;
 }
 
 export function getBackendStatus(): BackendStatus {
-  if (isSupabaseConfigured) {
-    return {
-      isConfigured: true,
-      provider: 'supabase',
-      statusMessage: 'Connected to live Supabase backend'
-    };
+  if (isSupabaseConfigured && supabaseUrl) {
+    try {
+      const url = new URL(supabaseUrl);
+      return {
+        isConfigured: true,
+        provider: 'supabase',
+        statusMessage: 'Connected to live Supabase backend with Row Level Security',
+        urlHost: url.host
+      };
+    } catch {
+      return {
+        isConfigured: true,
+        provider: 'supabase',
+        statusMessage: 'Connected to Supabase'
+      };
+    }
   }
+
   return {
     isConfigured: false,
     provider: 'local_demo',

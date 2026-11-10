@@ -3,6 +3,7 @@ import { Language, Village, ResidentAccount, StaffUser } from '../../types';
 import { translations } from '../../i18n/translations';
 import { storage } from '../../services/storage';
 import { isSupabaseConfigured } from '../../services/supabaseClient';
+import { supabaseService } from '../../services/supabaseService';
 import { 
   Users, 
   Shield, 
@@ -85,12 +86,31 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
   const [pendingLoggedInResident, setPendingLoggedInResident] = useState<ResidentAccount | null>(null);
 
   // --- Handlers ---
-  const handleResidentSignIn = (e: React.FormEvent) => {
+  const handleResidentSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
 
     if (!loginPhoneOrId.trim()) {
       setLoginError(lang === 'mr' ? 'कृपया मोबाईल क्र. किंवा निवासी ID प्रविष्ट करा.' : 'Please enter mobile number or Resident ID.');
+      return;
+    }
+
+    if (isSupabaseConfigured) {
+      const res = await supabaseService.signInResident(loginPhoneOrId, loginPassword);
+      if (res.error) {
+        setLoginError(res.error);
+        return;
+      }
+      if (res.account) {
+        storage.loginResidentSession(res.account);
+        const unlinkedCount = storage.getUnlinkedDraftsCount();
+        if (unlinkedCount > 0) {
+          setPendingLoggedInResident(res.account);
+          setShowDraftPrompt(true);
+        } else {
+          onResidentLoginSuccess(res.account);
+        }
+      }
       return;
     }
 
@@ -111,7 +131,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
     }
   };
 
-  const handleResidentSignUp = (e: React.FormEvent) => {
+  const handleResidentSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setSignupError(null);
 
@@ -128,6 +148,29 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
 
     if (!isPhoneVerified) {
       setSignupError(lang === 'mr' ? 'कृपया पुढे जाण्यापूर्वी फोन पडताळणी पूर्ण करा.' : 'Please verify phone before proceeding.');
+      return;
+    }
+
+    if (isSupabaseConfigured) {
+      const res = await supabaseService.signUpResident({
+        name: signupName.trim(),
+        phone: clean,
+        preferredLanguage: signupLang,
+        ward: signupWard,
+        villageId: village.id,
+        password: signupPassword
+      });
+
+      if (res.error) {
+        setSignupError(res.error);
+        return;
+      }
+
+      if (res.account) {
+        storage.loginResidentSession(res.account);
+        setNewlyCreatedAccount(res.account);
+        setResidentMode('success');
+      }
       return;
     }
 
@@ -173,9 +216,22 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
     }
   };
 
-  const handleStaffSignIn = (e: React.FormEvent) => {
+  const handleStaffSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setStaffError(null);
+
+    if (isSupabaseConfigured) {
+      const res = await supabaseService.signInStaff(selectedStaffId, staffPasscode);
+      if (res.error) {
+        setStaffError(res.error);
+        return;
+      }
+      if (res.staff) {
+        storage.loginStaff(res.staff);
+        onStaffLoginSuccess(res.staff);
+      }
+      return;
+    }
 
     const staff = staffAccounts.find(s => s.id === selectedStaffId || s.staffId === selectedStaffId);
     if (!staff) {
@@ -540,11 +596,16 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                       <Phone className="w-3.5 h-3.5 text-amber-700" />
                       {t.demoVerificationTitle}
                     </span>
-                    {isPhoneVerified && (
-                      <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1">
-                        <Check className="w-3 h-3" /> {t.phoneVerifiedBadge}
+                    <div className="flex items-center gap-1">
+                      <span className="text-[9px] font-mono font-bold bg-amber-200/80 text-amber-900 px-1.5 py-0.5 rounded">
+                        SMS Provider: Not Configured
                       </span>
-                    )}
+                      {isPhoneVerified && (
+                        <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1">
+                          <Check className="w-3 h-3" /> {t.phoneVerifiedBadge}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   <p className="text-[11px] text-amber-800 leading-relaxed">
                     {t.demoVerificationDesc}

@@ -17,6 +17,8 @@ import type {
   WaterScheduleStatus,
   WaterScheduleChangeAudit
 } from '../types/index.ts';
+import { isSupabaseConfigured } from './supabaseClient.ts';
+import { supabaseService } from './supabaseService.ts';
 
 export const DEMO_VILLAGES: Village[] = [
   {
@@ -1518,6 +1520,63 @@ class StorageService {
     return { complaint: newComplaint, isDuplicate: false };
   }
 
+  // Dual-mode async complaint creation (Supabase when configured, local fallback otherwise)
+  async createComplaintAsync(data: {
+    villageId: string;
+    category: Complaint['category'];
+    priority: PriorityLevel;
+    title: string;
+    description: string;
+    ward: string;
+    landmark: string;
+    location?: Complaint['location'];
+    photoFile?: File;
+    photoUrl?: string;
+    photoDataUrl?: string;
+    reporterName?: string;
+    reporterPhone?: string;
+    idempotencyKey?: string;
+  }): Promise<{ complaint: Complaint; isDuplicate: boolean; error?: string }> {
+    if (isSupabaseConfigured) {
+      const res = await supabaseService.createComplaintOnline({
+        villageId: data.villageId,
+        category: data.category,
+        priority: data.priority,
+        title: data.title,
+        description: data.description,
+        ward: data.ward,
+        landmark: data.landmark,
+        location: data.location,
+        photoFile: data.photoFile,
+        photoDataUrl: data.photoDataUrl || data.photoUrl,
+        reporterName: data.reporterName,
+        reporterPhone: data.reporterPhone,
+        idempotencyKey: data.idempotencyKey
+      });
+
+      if (res.complaint) {
+        const complaints = this.getAllComplaints();
+        const existingIdx = complaints.findIndex(c => c.id === res.complaint!.id);
+        if (existingIdx >= 0) {
+          complaints[existingIdx] = res.complaint;
+        } else {
+          complaints.unshift(res.complaint);
+        }
+        localStorage.setItem(STORAGE_KEYS.COMPLAINTS, JSON.stringify(complaints));
+        this.clearDraft();
+        return { complaint: res.complaint, isDuplicate: Boolean(res.isDuplicate) };
+      }
+
+      if (res.error) {
+        return { complaint: null as any, isDuplicate: false, error: res.error };
+      }
+    }
+
+    // Local mode fallback
+    const localRes = this.createComplaint(data);
+    return { complaint: localRes.complaint, isDuplicate: localRes.isDuplicate };
+  }
+
   // Staff Update actions (Enforces role check)
   updateComplaintByStaff(
     complaintId: string,
@@ -1706,6 +1765,69 @@ class StorageService {
 
     localStorage.removeItem(STORAGE_KEYS.OFFLINE_QUEUE);
     return syncedCount;
+  }
+
+  // Asynchronous offline sync with idempotency keys and retry guarantee
+  async syncOfflineQueueAsync(): Promise<{ syncedCount: number; remainingCount: number }> {
+    const queue = this.getOfflineQueue();
+    if (queue.length === 0) return { syncedCount: 0, remainingCount: 0 };
+
+    let syncedCount = 0;
+    const remaining: ComplaintDraft[] = [];
+
+    for (const item of queue) {
+      if (!item.title || !item.ward || !item.category) continue;
+      const idempotencyKey = item.idempotencyKey || `OFFLINE-${item.id}`;
+
+      if (isSupabaseConfigured) {
+        try {
+          const res = await supabaseService.createComplaintOnline({
+            villageId: item.location?.villageName || 'shirur-rural',
+            category: item.category,
+            priority: item.priority || 'normal',
+            title: item.title,
+            description: item.description,
+            ward: item.ward,
+            landmark: item.landmark,
+            location: item.location,
+            photoDataUrl: item.photoDataUrl,
+            idempotencyKey
+          });
+
+          if (res.complaint) {
+            syncedCount++;
+          } else {
+            // Keep draft until confirmed by server!
+            remaining.push(item);
+          }
+        } catch {
+          remaining.push(item);
+        }
+      } else {
+        // Local mode fallback
+        this.createComplaint({
+          villageId: item.location?.villageName || 'shirur-rural',
+          category: item.category,
+          priority: item.priority || 'normal',
+          title: item.title,
+          description: item.description,
+          ward: item.ward,
+          landmark: item.landmark,
+          location: item.location,
+          photoUrl: item.photoDataUrl,
+          idempotencyKey
+        } as any);
+        syncedCount++;
+      }
+    }
+
+    if (remaining.length > 0) {
+      localStorage.setItem(STORAGE_KEYS.OFFLINE_QUEUE, JSON.stringify(remaining));
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.OFFLINE_QUEUE);
+    }
+
+    return { syncedCount, remainingCount: remaining.length };
   }
 
   // Staff Session

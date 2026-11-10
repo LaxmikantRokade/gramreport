@@ -58,6 +58,7 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
   // Media State & Input Refs
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [selectedPhotoFile, setSelectedPhotoFile] = useState<File | null>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
@@ -149,6 +150,7 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
     }
 
     // 3. Read locally for preview and draft (Do not upload to server until submit)
+    setSelectedPhotoFile(file);
     const reader = new FileReader();
     reader.onerror = () => {
       setPhotoError(t.cameraFallbackNotice);
@@ -245,48 +247,87 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
         landmark: locationName,
         villageName: village.nameMr
       } : undefined,
-      photoUrl: photoUrl || undefined
+      photoFile: selectedPhotoFile || undefined,
+      photoUrl: photoUrl || undefined,
+      photoDataUrl: photoUrl || undefined
     };
 
-    setTimeout(() => {
-      if (!isOnline) {
-        // Offline handling: Queue locally
-        const offlineDraft: ComplaintDraft = {
-          id: `queue-${Date.now()}`,
-          ...complaintData,
-          photoDataUrl: photoUrl || undefined,
-          lastSaved: new Date().toISOString(),
-          isQueuedOffline: true
-        };
-        storage.queueOfflineComplaint(offlineDraft);
-        setIsSubmitting(false);
+    if (!isOnline) {
+      // Offline handling: Queue locally with idempotency key
+      const offlineId = `queue-${Date.now()}`;
+      const offlineDraft: ComplaintDraft = {
+        id: offlineId,
+        ...complaintData,
+        photoDataUrl: photoUrl || undefined,
+        lastSaved: new Date().toISOString(),
+        isQueuedOffline: true,
+        idempotencyKey: `IDEM-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+      };
+      storage.queueOfflineComplaint(offlineDraft);
+      setIsSubmitting(false);
 
-        // Dummy placeholder complaint object for offline confirmation screen
-        const dummyOfflineComplaint: Complaint = {
-          id: '#OFFLINE-QUEUED',
-          trackingToken: `OFFLINE-${Date.now().toString().slice(-4)}`,
-          reporterId: 'resident-demo-current',
-          villageId: village.id,
-          category,
-          priority,
-          title: title.trim(),
-          description: description.trim(),
-          ward,
-          landmark: locationName,
-          status: 'submitted',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-          publicUpdates: [],
-          events: []
-        };
-        onSuccess(dummyOfflineComplaint, true);
-      } else {
-        // Online submission
-        const result = storage.createComplaint(complaintData);
-        setIsSubmitting(false);
-        onSuccess(result.complaint, false);
-      }
-    }, 600);
+      // Dummy placeholder complaint object for offline confirmation screen
+      const dummyOfflineComplaint: Complaint = {
+        id: '#OFFLINE-QUEUED',
+        trackingToken: `OFFLINE-${Date.now().toString().slice(-4)}`,
+        reporterId: 'resident-demo-current',
+        villageId: village.id,
+        category,
+        priority,
+        title: title.trim(),
+        description: description.trim(),
+        ward,
+        landmark: locationName,
+        status: 'submitted',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        publicUpdates: [],
+        events: []
+      };
+      onSuccess(dummyOfflineComplaint, true);
+    } else {
+      // Online submission via dual-mode storage (Supabase PostgreSQL / local fallback)
+      storage.createComplaintAsync(complaintData)
+        .then((result) => {
+          setIsSubmitting(false);
+          if (result.complaint) {
+            onSuccess(result.complaint, false);
+          } else if (result.error) {
+            // If online submission failed, safely queue offline so user data is not lost
+            const fallbackDraft: ComplaintDraft = {
+              id: `queue-${Date.now()}`,
+              ...complaintData,
+              photoDataUrl: photoUrl || undefined,
+              lastSaved: new Date().toISOString(),
+              isQueuedOffline: true,
+              idempotencyKey: `IDEM-${Date.now()}`
+            };
+            storage.queueOfflineComplaint(fallbackDraft);
+            alert(lang === 'mr' ? 'सर्व्हर त्रुटी: तक्रार ऑफलाइन रांगेत सेव्ह केली आहे.' : `Server error: Saved to offline queue (${result.error})`);
+            onSuccess({
+              id: '#OFFLINE-FALLBACK',
+              trackingToken: `OFFLINE-${Date.now().toString().slice(-4)}`,
+              reporterId: 'resident-demo-current',
+              villageId: village.id,
+              category,
+              priority,
+              title: title.trim(),
+              description: description.trim(),
+              ward,
+              landmark: locationName,
+              status: 'submitted',
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString(),
+              publicUpdates: [],
+              events: []
+            }, true);
+          }
+        })
+        .catch((err) => {
+          setIsSubmitting(false);
+          alert('Submission error: ' + err.message);
+        });
+    }
   };
 
   return (
@@ -547,6 +588,7 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
                   type="button"
                   onClick={() => {
                     setPhotoUrl(null);
+                    setSelectedPhotoFile(null);
                     setPhotoError(null);
                   }}
                   title={t.removePhotoBtn}

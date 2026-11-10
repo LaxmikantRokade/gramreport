@@ -13,11 +13,21 @@ export const OfflineNoticeBar: React.FC<OfflineNoticeBarProps> = ({
   queuedCount,
   onSyncComplete
 }) => {
+  const [isSyncing, setIsSyncing] = React.useState(false);
+
   if (isOnline && queuedCount === 0) return null;
 
-  const handleSyncNow = () => {
-    const count = storage.syncOfflineQueue();
-    onSyncComplete(count);
+  const handleSyncNow = async () => {
+    setIsSyncing(true);
+    try {
+      const res = await storage.syncOfflineQueueAsync();
+      setIsSyncing(false);
+      onSyncComplete(res.syncedCount);
+    } catch {
+      setIsSyncing(false);
+      const count = storage.syncOfflineQueue();
+      onSyncComplete(count);
+    }
   };
 
   return (
@@ -43,10 +53,11 @@ export const OfflineNoticeBar: React.FC<OfflineNoticeBarProps> = ({
       {isOnline && queuedCount > 0 && (
         <button
           onClick={handleSyncNow}
-          className="ml-2 px-2.5 py-1 rounded bg-white text-emerald-900 text-xs font-bold hover:bg-emerald-50 active:scale-95 flex items-center gap-1 shadow-xs"
+          disabled={isSyncing}
+          className="ml-2 px-2.5 py-1 rounded bg-white text-emerald-900 text-xs font-bold hover:bg-emerald-50 active:scale-95 flex items-center gap-1 shadow-xs cursor-pointer"
         >
-          <RefreshCw className="w-3 h-3 animate-spin" />
-          <span>आता सिंक करा</span>
+          <RefreshCw className={`w-3 h-3 ${isSyncing ? 'animate-spin' : ''}`} />
+          <span>{isSyncing ? 'सिंक होत आहे...' : 'आता सिंक करा'}</span>
         </button>
       )}
     </div>
