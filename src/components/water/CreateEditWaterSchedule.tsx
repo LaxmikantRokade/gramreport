@@ -86,13 +86,13 @@ export const CreateEditWaterSchedule: React.FC<CreateEditWaterScheduleProps> = (
     e.preventDefault();
     const newErrors: Record<string, string> = {};
 
-    if (!title.trim()) newErrors.title = 'कृपया वेळापत्रक शीर्षक प्रविष्ट करा.';
-    if (!date) newErrors.date = 'कृपया तारीख निवडा.';
-    if (!startTime || !endTime) newErrors.time = 'कृपया सुरू व समाप्ती वेळ निवडा.';
+    if (!title.trim()) newErrors.title = t.valScheduleTitleRequired;
+    if (!date) newErrors.date = t.valScheduleDateRequired;
+    if (!startTime || !endTime) newErrors.time = t.valScheduleTimeRequired;
     if (!isTimeRangeValid) newErrors.time = t.valTimeRange;
-    if (!message.trim()) newErrors.message = 'कृपया नागरिकांसाठी सूचना संदेश लिहा.';
+    if (!message.trim()) newErrors.message = t.valScheduleMessageRequired;
     if ((status === 'delayed' || status === 'cancelled') && !reasonForChange.trim()) {
-      newErrors.reason = 'विलंब अथवा रद्द करण्याचे कारण नमूद करणे बंधनकारक आहे.';
+      newErrors.reason = t.valScheduleReasonRequired;
     }
 
     if (Object.keys(newErrors).length > 0) {

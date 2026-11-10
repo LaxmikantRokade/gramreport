@@ -226,6 +226,34 @@ export const TrackComplaint: React.FC<TrackComplaintProps> = ({
             </div>
           </div>
 
+          {/* Prominent Latest Update Card */}
+          {currentComplaint.publicUpdates && currentComplaint.publicUpdates.length > 0 && (
+            <div className="card-tactile p-3.5 bg-gradient-to-r from-emerald-50/90 to-[#F4F9F4] border-emerald-300 space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-black uppercase tracking-wider text-emerald-900 flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-emerald-600 animate-ping inline-block" />
+                  {t.latestProgressUpdate}
+                </span>
+                <span className="text-[10px] font-semibold text-emerald-800">
+                  {currentComplaint.publicUpdates[currentComplaint.publicUpdates.length - 1].date}
+                </span>
+              </div>
+              <p className="text-xs font-bold text-slate-800 leading-relaxed">
+                "{currentComplaint.publicUpdates[currentComplaint.publicUpdates.length - 1].message}"
+              </p>
+              <div className="flex items-center justify-between pt-1 border-t border-emerald-200/60 text-[10px] text-emerald-800">
+                <span>अधिकारी: <strong>{currentComplaint.publicUpdates[currentComplaint.publicUpdates.length - 1].author}</strong></span>
+                <span className="text-[9px] bg-emerald-100 text-emerald-900 px-1.5 py-0.5 rounded font-bold">नागरिक प्रगती</span>
+              </div>
+            </div>
+          )}
+
+          {/* Local Demo Safe Guard Note */}
+          <div className="px-3 py-1.5 rounded-lg bg-amber-50/80 border border-amber-200/70 text-[10px] text-amber-900 flex items-center gap-1.5 font-medium">
+            <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+            <span>{t.demoNoticeAlert}</span>
+          </div>
+
           {/* Stepper Timeline matching Visual Reference */}
           <div className="card-tactile p-4 space-y-3">
             <h3 className="text-xs font-bold text-[#0F3822] uppercase tracking-wider">

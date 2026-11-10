@@ -228,6 +228,21 @@ export const translations = {
     warnOverlap: 'सावधान: या प्रभागासाठी या वेळेत आधीच दुसरे पाणीपुरवठा वेळापत्रक अस्तित्वात आहे.',
     confirmPublishChange: 'तुम्हाला हे वेळापत्रक प्रसिद्ध करून नागरिकांना उपलब्ध करून द्यायचे आहे का?',
     
+    filterAllDates: 'सर्व तारखा',
+    filterToday: 'आज',
+    filterTomorrow: 'उद्या',
+    filterUpcoming: 'आगामी',
+    forYourWardTag: 'तुमच्या भागासाठी',
+    allVillageTag: 'संपूर्ण गाव',
+    latestProgressUpdate: 'नवीनतम प्रगती अद्यतन',
+    demoNoticeAlert: 'स्थानिक विकास मोड: केलेले बदल फक्त या डिव्हाइसवर सुरक्षित आहेत आणि इतर डिव्हाइसवर शेअर केलेले नाहीत.',
+    
+    valScheduleTitleRequired: 'कृपया वेळापत्रक शीर्षक प्रविष्ट करा.',
+    valScheduleDateRequired: 'कृपया तारीख निवडा.',
+    valScheduleTimeRequired: 'कृपया सुरू व समाप्ती वेळ निवडा.',
+    valScheduleReasonRequired: 'विलंब अथवा रद्द करण्याचे कारण नमूद करणे बंधनकारक आहे.',
+    valScheduleMessageRequired: 'कृपया नागरिकांसाठी सूचना संदेश लिहा.',
+    
     // Common
     cancel: 'रद्द करा',
     save: 'जतन करा',
@@ -454,6 +469,21 @@ export const translations = {
     warnOverlap: 'सावधान: इस वार्ड हेतु इस समय में पहले से एक अन्य जलापूर्ति समय सारिणी मौजूद है।',
     confirmPublishChange: 'क्या आप इस समय सारिणी को प्रकाशित कर नागरिकों को उपलब्ध कराना चाहते हैं?',
     
+    filterAllDates: 'सभी तारीखें',
+    filterToday: 'आज',
+    filterTomorrow: 'कल',
+    filterUpcoming: 'आगामी',
+    forYourWardTag: 'आपके क्षेत्र हेतु',
+    allVillageTag: 'पूरा गाँव',
+    latestProgressUpdate: 'नवीनतम प्रगति अपडेट',
+    demoNoticeAlert: 'स्थानीय डेमो मोड: किए गए परिवर्तन केवल इस डिवाइस पर सुरक्षित हैं और अन्य डिवाइस पर साझा नहीं हैं।',
+    
+    valScheduleTitleRequired: 'कृपया समय सारिणी शीर्षक दर्ज करें।',
+    valScheduleDateRequired: 'कृपया तारीख चुनें।',
+    valScheduleTimeRequired: 'कृपया प्रारंभ और समाप्ति समय चुनें।',
+    valScheduleReasonRequired: 'विलंब अथवा रद्द करने का कारण अनिवार्य है।',
+    valScheduleMessageRequired: 'कृपया नागरिकों हेतु निर्देश लिखें।',
+    
     cancel: 'रद्द करें',
     save: 'सहेजें',
     close: 'बंद करें',
@@ -678,6 +708,21 @@ export const translations = {
     valTimeRange: 'End time must be later than start time.',
     warnOverlap: 'Warning: Another water schedule already exists for this ward during this time window.',
     confirmPublishChange: 'Are you sure you want to publish this schedule update to village residents?',
+    
+    filterAllDates: 'All Dates',
+    filterToday: 'Today',
+    filterTomorrow: 'Tomorrow',
+    filterUpcoming: 'Upcoming',
+    forYourWardTag: 'Applies to your area',
+    allVillageTag: 'Whole Village',
+    latestProgressUpdate: 'Latest Progress Update',
+    demoNoticeAlert: 'Local Demo Mode: Changes are saved on this device only and not shared across other devices.',
+    
+    valScheduleTitleRequired: 'Please enter a schedule title.',
+    valScheduleDateRequired: 'Please select a date.',
+    valScheduleTimeRequired: 'Please select start and end times.',
+    valScheduleReasonRequired: 'Reason for delay or cancellation is required.',
+    valScheduleMessageRequired: 'Please enter a resident-facing message.',
     
     cancel: 'Cancel',
     save: 'Save',

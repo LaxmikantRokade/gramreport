@@ -38,21 +38,39 @@ export const VillageUpdatesPage: React.FC<VillageUpdatesPageProps> = ({
   // Filter States
   const [selectedType, setSelectedType] = useState<string>('all');
   const [selectedWard, setSelectedWard] = useState<string>('all');
+  const [selectedDate, setSelectedDate] = useState<'all' | 'today' | 'tomorrow' | 'upcoming'>('all');
+
+  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  const tomorrowStr = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.toISOString().split('T')[0];
+  }, []);
 
   const filteredUpdates = useMemo(() => {
     return updates.filter((u) => {
+      // Type filter
       if (selectedType !== 'all') {
         if (selectedType === 'water' && !u.type.startsWith('water_')) return false;
         if (selectedType === 'delays' && u.type !== 'water_delayed' && u.type !== 'water_cancelled') return false;
         if (selectedType === 'maintenance' && u.type !== 'maintenance') return false;
         if (selectedType === 'general' && u.type !== 'general') return false;
       }
+      // Ward filter
       if (selectedWard !== 'all') {
-        if (!u.ward.includes(selectedWard) && u.ward !== 'संपूर्ण गाव (Entire Village)') return false;
+        const matchesWard = u.ward.includes(selectedWard) || u.ward.includes('Entire Village') || u.ward.includes('संपूर्ण गाव');
+        if (!matchesWard) return false;
+      }
+      // Date filter
+      if (selectedDate !== 'all') {
+        const uDateStr = u.date.includes('-') ? u.date : u.publishedAt ? u.publishedAt.split('T')[0] : '';
+        if (selectedDate === 'today' && uDateStr && uDateStr !== todayStr) return false;
+        if (selectedDate === 'tomorrow' && uDateStr && uDateStr !== tomorrowStr) return false;
+        if (selectedDate === 'upcoming' && uDateStr && uDateStr < todayStr) return false;
       }
       return true;
     });
-  }, [updates, selectedType, selectedWard]);
+  }, [updates, selectedType, selectedWard, selectedDate, todayStr, tomorrowStr]);
 
   const getTypeMeta = (type: VillageUpdate['type']) => {
     switch (type) {
@@ -153,22 +171,48 @@ export const VillageUpdatesPage: React.FC<VillageUpdatesPageProps> = ({
           ))}
         </div>
 
-        {/* Ward Filter */}
-        <div className="flex items-center gap-2 pt-1 border-t border-slate-100 text-xs">
-          <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1 shrink-0">
-            <Filter className="w-3 h-3 text-slate-400" />
-            <span>वॉर्ड:</span>
-          </span>
-          <select
-            value={selectedWard}
-            onChange={(e) => setSelectedWard(e.target.value)}
-            className="flex-1 p-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-800 font-semibold focus:outline-none focus:ring-1 focus:ring-[#1E834B]"
-          >
-            <option value="all">सर्व वॉर्ड / प्रभाग (All Areas)</option>
-            {village.wards.map((w) => (
-              <option key={w} value={w.split(':')[0]}>{w}</option>
+        {/* Ward & Date Filter Bar */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 border-t border-slate-100 text-xs">
+          {/* Ward Selector */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1 shrink-0">
+              <Filter className="w-3 h-3 text-slate-400" />
+              <span>प्रभाग:</span>
+            </span>
+            <select
+              value={selectedWard}
+              onChange={(e) => setSelectedWard(e.target.value)}
+              className="flex-1 p-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-800 font-semibold focus:outline-none focus:ring-1 focus:ring-[#1E834B]"
+            >
+              <option value="all">सर्व वॉर्ड / प्रभाग (All Areas)</option>
+              {village.wards.map((w) => (
+                <option key={w} value={w.split(':')[0]}>{w}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* Date Selector */}
+          <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-[11px] font-bold">
+            {[
+              { id: 'all', label: t.filterAllDates },
+              { id: 'today', label: t.filterToday },
+              { id: 'tomorrow', label: t.filterTomorrow },
+              { id: 'upcoming', label: t.filterUpcoming }
+            ].map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => setSelectedDate(d.id as any)}
+                className={`flex-1 py-1 rounded text-center transition-all cursor-pointer ${
+                  selectedDate === d.id
+                    ? 'bg-white text-[#0F3822] shadow-2xs font-black'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {d.label}
+              </button>
             ))}
-          </select>
+          </div>
         </div>
       </div>
 
@@ -184,6 +228,7 @@ export const VillageUpdatesPage: React.FC<VillageUpdatesPageProps> = ({
             const Icon = meta.icon;
             const title = lang === 'mr' ? update.titleMr : lang === 'hi' ? update.titleHi : update.titleEn;
             const content = lang === 'mr' ? update.contentMr : lang === 'hi' ? update.contentHi : update.contentEn;
+            const isEntireVillage = update.ward.includes('Entire Village') || update.ward.includes('संपूर्ण गाव');
 
             return (
               <div
@@ -196,6 +241,15 @@ export const VillageUpdatesPage: React.FC<VillageUpdatesPageProps> = ({
                     <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md border text-[11px] font-bold ${meta.badgeClass}`}>
                       <Icon className="w-3.5 h-3.5 shrink-0" />
                       <span>{meta.label}</span>
+                    </span>
+
+                    {/* Area Scope Badge */}
+                    <span className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
+                      isEntireVillage 
+                        ? 'bg-emerald-50 text-emerald-800 border-emerald-200' 
+                        : 'bg-slate-100 text-slate-700 border-slate-200'
+                    }`}>
+                      {isEntireVillage ? `🌐 ${t.allVillageTag}` : `📍 ${update.ward}`}
                     </span>
 
                     {update.isUrgent && (

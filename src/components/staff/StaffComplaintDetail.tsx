@@ -137,6 +137,12 @@ export const StaffComplaintDetail: React.FC<StaffComplaintDetailProps> = ({
         </div>
       )}
 
+      {/* Local Demo Warning Banner */}
+      <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2">
+        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+        <span className="text-[11px] font-semibold">{t.demoNoticeAlert}</span>
+      </div>
+
       {/* Main Issue Card matching Screen 5 of visual reference */}
       <div className="card-tactile p-4 space-y-3">
         <div className="flex items-start justify-between gap-2">
