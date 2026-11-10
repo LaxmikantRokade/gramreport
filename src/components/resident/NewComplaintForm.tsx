@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   ComplaintCategory, 
   PriorityLevel, 
@@ -17,6 +17,7 @@ import {
   Sparkles, 
   MoreHorizontal, 
   Camera, 
+  Image as ImageIcon,
   X, 
   MapPin, 
   Save, 
@@ -24,7 +25,8 @@ import {
   Info, 
   AlertCircle,
   CheckCircle2,
-  Navigation
+  Navigation,
+  RefreshCw
 } from 'lucide-react';
 
 interface NewComplaintFormProps {
@@ -52,10 +54,11 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
   const [ward, setWard] = useState(village.wards[0] || '');
   const [landmark, setLandmark] = useState('');
   
-  // Media State
+  // Media State & Input Refs
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
-  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
-  const [uploadProgress, setUploadProgress] = useState(0);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
 
   // Location State
   const [isDetectingLocation, setIsDetectingLocation] = useState(false);
@@ -123,34 +126,59 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
     setTimeout(() => setDraftSavedToast(false), 3000);
   };
 
-  // Mock Photo Upload Simulation with preview & validation
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  // Validate and process selected image file locally without uploading before submission
+  const processSelectedFile = (file: File) => {
+    setPhotoError(null);
 
-    // Validate size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      alert('Photo size exceeds 5MB limit');
+    // 1. Validate file size (max 5MB)
+    const MAX_SIZE_BYTES = 5 * 1024 * 1024;
+    if (file.size > MAX_SIZE_BYTES) {
+      setPhotoError(t.errPhotoSize);
       return;
     }
 
-    setIsUploadingPhoto(true);
-    setUploadProgress(15);
+    // 2. Validate file type
+    const validMimes = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'];
+    const hasValidMime = file.type ? file.type.startsWith('image/') : false;
+    const hasValidExt = /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name);
 
+    if (!hasValidMime && !hasValidExt) {
+      setPhotoError(t.errPhotoType);
+      return;
+    }
+
+    // 3. Read locally for preview and draft (Do not upload to server until submit)
     const reader = new FileReader();
+    reader.onerror = () => {
+      setPhotoError(t.cameraFallbackNotice);
+    };
     reader.onload = (event) => {
-      setTimeout(() => setUploadProgress(60), 200);
-      setTimeout(() => {
-        setUploadProgress(100);
-        setIsUploadingPhoto(false);
-        setPhotoUrl(event.target?.result as string);
-      }, 500);
+      setPhotoUrl(event.target?.result as string);
+      setPhotoError(null);
     };
     reader.readAsDataURL(file);
   };
 
+  // Separate actions: Camera vs Gallery
+  const handleTriggerCamera = () => {
+    setPhotoError(null);
+    if (cameraInputRef.current) {
+      cameraInputRef.current.value = '';
+      cameraInputRef.current.click();
+    }
+  };
+
+  const handleTriggerGallery = () => {
+    setPhotoError(null);
+    if (galleryInputRef.current) {
+      galleryInputRef.current.value = '';
+      galleryInputRef.current.click();
+    }
+  };
+
   // Quick preset photos for demo testing
   const setPresetPhoto = (url: string) => {
+    setPhotoError(null);
     setPhotoUrl(url);
   };
 
@@ -442,87 +470,203 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
           </div>
         </div>
 
-        {/* 4. Photo Upload matching visual reference */}
+        {/* 4. Photo Section with two separate actions: Camera & Gallery */}
         <div className="card-tactile p-4">
           <div className="flex items-center justify-between mb-2">
             <label className="text-xs font-bold text-[#0F3822] uppercase tracking-wider">
               {t.photoTitle}
             </label>
-            <span className="text-[10px] text-slate-500 font-medium">Max 5MB (JPG/PNG)</span>
+            <span className="text-[10px] text-slate-500 font-medium">
+              {t.photoLimitHint}
+            </span>
           </div>
 
           <p className="text-[11px] text-slate-500 mb-3">
             {t.photoHint}
           </p>
 
-          {photoUrl ? (
-            <div className="relative rounded-2xl overflow-hidden border border-slate-300 w-full max-w-xs aspect-video bg-black/5">
-              <img src={photoUrl} alt="Complaint preview" className="w-full h-full object-cover" />
+          {/* Hidden File Inputs for Camera and Gallery */}
+          <input
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) processSelectedFile(file);
+            }}
+            className="hidden"
+          />
+          <input
+            ref={galleryInputRef}
+            type="file"
+            accept="image/*,image/jpeg,image/png,image/webp,image/heic,image/heif"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) processSelectedFile(file);
+            }}
+            className="hidden"
+          />
+
+          {/* Validation Error Message */}
+          {photoError && (
+            <div className="mb-3 p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2 animate-fade-in">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+              <div className="flex-1">
+                <span>{photoError}</span>
+              </div>
               <button
                 type="button"
-                onClick={() => setPhotoUrl(null)}
-                className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black transition-colors"
+                onClick={() => setPhotoError(null)}
+                className="text-red-500 hover:text-red-700 text-xs font-bold"
               >
-                <X className="w-4 h-4" />
+                ✕
               </button>
             </div>
-          ) : (
-            <div className="space-y-3">
-              <label className="border-2 border-dashed border-emerald-300 hover:border-emerald-500 bg-emerald-50/40 rounded-2xl p-5 flex flex-col items-center justify-center cursor-pointer transition-colors group">
-                <div className="w-12 h-12 rounded-full bg-white shadow-sm flex items-center justify-center text-[#1E834B] mb-2 group-hover:scale-110 transition-transform">
-                  <Camera className="w-6 h-6" />
-                </div>
-                <span className="text-xs font-bold text-[#0F3822]">
-                  + {t.addPhotoBtn}
-                </span>
-                <span className="text-[10px] text-slate-500 mt-0.5">
-                  कॅमेऱ्याने फोटो काढा किंवा गॅलरीतून निवडा
-                </span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFileChange}
-                  className="hidden"
+          )}
+
+          {photoUrl ? (
+            /* Selected Photo Preview with Replace and Remove Controls */
+            <div className="space-y-3 animate-fade-in">
+              <div className="relative rounded-2xl overflow-hidden border border-slate-300 w-full aspect-video bg-black/5 shadow-sm">
+                <img
+                  src={photoUrl}
+                  alt="Complaint preview"
+                  className="w-full h-full object-cover"
                 />
-              </label>
+
+                {/* Remove Button in Top Right */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPhotoUrl(null);
+                    setPhotoError(null);
+                  }}
+                  title={t.removePhotoBtn}
+                  className="absolute top-2.5 right-2.5 px-3 py-1.5 rounded-xl bg-black/75 hover:bg-black text-white text-xs font-bold flex items-center gap-1.5 backdrop-blur-xs shadow-md transition-all active:scale-95 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5 text-red-300" />
+                  <span>{t.removePhotoBtn}</span>
+                </button>
+
+                {/* Status Badge: Attached Locally, Uploaded on Submit */}
+                <div className="absolute bottom-2.5 left-2.5 bg-[#0F3822]/90 backdrop-blur-xs text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1.5 shadow-md border border-emerald-500/30">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>{t.photoReadyBadge}</span>
+                </div>
+              </div>
+
+              {/* Replace Controls */}
+              <div className="p-3 bg-[#F8F6F0] rounded-xl border border-[#E3DFC9] space-y-2">
+                <span className="text-xs font-bold text-[#0F3822] uppercase tracking-wider block">
+                  {t.replacePhotoBtn}
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={handleTriggerCamera}
+                    className="py-2.5 px-3 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-[#0F3822] text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-98 cursor-pointer"
+                  >
+                    <Camera className="w-4 h-4 text-[#1E834B]" />
+                    <span>{t.takePhotoBtn}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleTriggerGallery}
+                    className="py-2.5 px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-98 shadow-xs cursor-pointer"
+                  >
+                    <ImageIcon className="w-4 h-4 text-slate-600" />
+                    <span>{t.chooseGalleryBtn}</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* Two Large, Easy-to-Tap Buttons: Camera vs Gallery */
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {/* 1. Take a Photo (Rear Camera on Mobile / File picker fallback on Desktop) */}
+                <button
+                  type="button"
+                  onClick={handleTriggerCamera}
+                  className="p-4 rounded-2xl border-2 border-[#1E834B]/30 hover:border-[#1E834B] bg-[#E8F5E9]/50 hover:bg-[#E8F5E9] text-left transition-all group flex items-center gap-3.5 cursor-pointer shadow-xs active:scale-[0.99] min-h-[58px]"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-[#0F3822] text-white flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+                    <Camera className="w-6 h-6 text-amber-300" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-bold text-[#0F3822] leading-tight">
+                      {t.takePhotoBtn}
+                    </h4>
+                    <span className="text-[10px] sm:text-[11px] text-[#165634] mt-0.5 block">
+                      {lang === 'mr'
+                        ? 'मागील कॅमेरा उघडून फोटो काढा'
+                        : lang === 'hi'
+                        ? 'रियर कैमरा खोलकर फोटो लें'
+                        : 'Open rear camera to snap photo'}
+                    </span>
+                  </div>
+                </button>
+
+                {/* 2. Choose from Gallery */}
+                <button
+                  type="button"
+                  onClick={handleTriggerGallery}
+                  className="p-4 rounded-2xl border-2 border-slate-200 hover:border-[#0F3822]/40 bg-white hover:bg-slate-50 text-left transition-all group flex items-center gap-3.5 cursor-pointer shadow-xs active:scale-[0.99] min-h-[58px]"
+                >
+                  <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center shrink-0 shadow-xs group-hover:scale-105 transition-transform group-hover:bg-[#F1EFEA]">
+                    <ImageIcon className="w-6 h-6 text-[#0F3822]" />
+                  </div>
+                  <div>
+                    <h4 className="text-xs sm:text-sm font-bold text-slate-900 leading-tight">
+                      {t.chooseGalleryBtn}
+                    </h4>
+                    <span className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 block">
+                      {lang === 'mr'
+                        ? 'फोनच्या गॅलरी / फाइल्समधून निवडा'
+                        : lang === 'hi'
+                        ? 'फोन की गैलरी या फ़ाइलों से चुनें'
+                        : 'Select from device gallery or files'}
+                    </span>
+                  </div>
+                </button>
+              </div>
+
+              {/* Camera Fallback & Permission Guidance Notice */}
+              <div className="p-2.5 rounded-xl bg-[#F8F6F0] border border-[#E3DFC9] text-[11px] text-slate-600 flex items-start gap-2">
+                <Info className="w-3.5 h-3.5 text-[#1E834B] shrink-0 mt-0.5" />
+                <span className="leading-relaxed">
+                  {t.cameraFallbackNotice}
+                </span>
+              </div>
 
               {/* Sample Photo Presets for Quick Testing in Simulator */}
               <div className="flex items-center gap-2 pt-1 overflow-x-auto pb-1">
-                <span className="text-[10px] font-bold text-slate-500 shrink-0">नमुना फोटो (Presets):</span>
+                <span className="text-[10px] font-bold text-slate-500 shrink-0">
+                  {lang === 'mr' ? 'नमुना फोटो:' : lang === 'hi' ? 'नमूना फोटो:' : 'Sample Presets:'}
+                </span>
                 <button
                   type="button"
                   onClick={() => setPresetPhoto('https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=800&q=80')}
-                  className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-700 font-medium shrink-0"
+                  className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-700 font-medium shrink-0 cursor-pointer"
                 >
-                  रस्ता खड्डे (Road)
+                  {t.categories.road}
                 </button>
                 <button
                   type="button"
                   onClick={() => setPresetPhoto('https://images.unsplash.com/photo-1541888946425-d0fbb186f5f7?auto=format&fit=crop&w=800&q=80')}
-                  className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-700 font-medium shrink-0"
+                  className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-700 font-medium shrink-0 cursor-pointer"
                 >
-                  पाणीपुरवठा (Water)
+                  {t.categories.water}
                 </button>
                 <button
                   type="button"
                   onClick={() => setPresetPhoto('https://images.unsplash.com/photo-1509114397022-ed747cca3f65?auto=format&fit=crop&w=800&q=80')}
-                  className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-700 font-medium shrink-0"
+                  className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-700 font-medium shrink-0 cursor-pointer"
                 >
-                  विजेचा खांब (Light)
+                  {t.categories.electricity}
                 </button>
               </div>
-            </div>
-          )}
-
-          {isUploadingPhoto && (
-            <div className="mt-2 space-y-1">
-              <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
-                <div
-                  className="bg-[#1E834B] h-1.5 transition-all duration-300"
-                  style={{ width: `${uploadProgress}%` }}
-                />
-              </div>
-              <p className="text-[10px] text-slate-500 text-right">Uploading... {uploadProgress}%</p>
             </div>
           )}
         </div>
