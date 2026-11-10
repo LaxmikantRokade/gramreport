@@ -10,7 +10,7 @@ END $$;
 
 -- 2. RESIDENTS PROFILE TABLE
 CREATE TABLE IF NOT EXISTS public.residents (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     auth_uid UUID NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
     resident_id VARCHAR(32) NOT NULL UNIQUE, -- User-friendly format e.g. "GR-U-000108"
     name VARCHAR(255) NOT NULL,
@@ -29,7 +29,7 @@ CREATE INDEX IF NOT EXISTS idx_residents_auth_uid ON public.residents(auth_uid);
 
 -- 3. STAFF ACCOUNTS TABLE (PROVISIONED BY ADMINS ONLY)
 CREATE TABLE IF NOT EXISTS public.staff_users (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     auth_uid UUID NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
     staff_id VARCHAR(32) NOT NULL UNIQUE, -- e.g. "GP-S-00010"
     name VARCHAR(255) NOT NULL,

@@ -26,7 +26,7 @@ CREATE INDEX IF NOT EXISTS idx_water_schedules_village_date ON public.water_sche
 
 -- 2. WATER SCHEDULE AUDIT HISTORY
 CREATE TABLE IF NOT EXISTS public.water_schedule_audits (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     schedule_id VARCHAR(64) NOT NULL REFERENCES public.water_schedules(id) ON DELETE CASCADE,
     changed_by VARCHAR(255) NOT NULL,
     action VARCHAR(50) NOT NULL, -- 'created', 'rescheduled', 'delayed', 'cancelled', 'status_update', 'edited'

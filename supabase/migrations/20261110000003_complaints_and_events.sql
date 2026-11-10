@@ -37,7 +37,7 @@ CREATE INDEX IF NOT EXISTS idx_complaints_idempotency ON public.complaints(clien
 
 -- 2. COMPLAINT STATUS EVENTS TIMELINE TABLE
 CREATE TABLE IF NOT EXISTS public.complaint_status_events (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     complaint_id VARCHAR(32) NOT NULL REFERENCES public.complaints(id) ON DELETE CASCADE,
     event_type VARCHAR(50) NOT NULL, -- 'submitted', 'under_review', 'assigned', 'status_changed', 'resolved'
     actor_name VARCHAR(255) NOT NULL,
@@ -51,7 +51,7 @@ CREATE INDEX IF NOT EXISTS idx_status_events_complaint ON public.complaint_statu
 
 -- 3. PUBLIC PROGRESS UPDATES TABLE (Visible to residents)
 CREATE TABLE IF NOT EXISTS public.complaint_public_updates (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     complaint_id VARCHAR(32) NOT NULL REFERENCES public.complaints(id) ON DELETE CASCADE,
     author_name VARCHAR(255) NOT NULL,
     message TEXT NOT NULL,
@@ -62,7 +62,7 @@ CREATE INDEX IF NOT EXISTS idx_public_updates_complaint ON public.complaint_publ
 
 -- 4. INTERNAL STAFF NOTES TABLE (Strict staff-only access; NEVER visible to residents)
 CREATE TABLE IF NOT EXISTS public.complaint_internal_notes (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     complaint_id VARCHAR(32) NOT NULL REFERENCES public.complaints(id) ON DELETE CASCADE,
     author_name VARCHAR(255) NOT NULL,
     author_staff_id VARCHAR(32) NOT NULL,

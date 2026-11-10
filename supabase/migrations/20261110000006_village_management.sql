@@ -34,34 +34,17 @@ CREATE POLICY "Panchayat Admins can insert villages"
     ON public.villages FOR INSERT
     TO authenticated
     WITH CHECK (
-        EXISTS (
-            SELECT 1 FROM public.staff_memberships sm
-            WHERE sm.auth_user_id = auth.uid()
-            AND sm.role = 'panchayat_admin'
-            AND sm.is_active = TRUE
-        )
+        public.is_panchayat_admin(id) OR public.is_panchayat_admin('shirur-rural') OR public.is_panchayat_admin()
     );
 
 CREATE POLICY "Panchayat Admins can update villages"
     ON public.villages FOR UPDATE
     TO authenticated
     USING (
-        EXISTS (
-            SELECT 1 FROM public.staff_memberships sm
-            WHERE sm.auth_user_id = auth.uid()
-            AND sm.role = 'panchayat_admin'
-            AND sm.is_active = TRUE
-            AND (sm.village_id = villages.id OR sm.village_id = 'shirur-rural')
-        )
+        public.is_panchayat_admin(id) OR public.is_panchayat_admin('shirur-rural') OR public.is_panchayat_admin()
     )
     WITH CHECK (
-        EXISTS (
-            SELECT 1 FROM public.staff_memberships sm
-            WHERE sm.auth_user_id = auth.uid()
-            AND sm.role = 'panchayat_admin'
-            AND sm.is_active = TRUE
-            AND (sm.village_id = villages.id OR sm.village_id = 'shirur-rural')
-        )
+        public.is_panchayat_admin(id) OR public.is_panchayat_admin('shirur-rural') OR public.is_panchayat_admin()
     );
 
 -- 5. RLS POLICIES FOR VILLAGE AUDIT LOGS
@@ -69,23 +52,12 @@ CREATE POLICY "Panchayat Admins can read village audit logs"
     ON public.village_audit_logs FOR SELECT
     TO authenticated
     USING (
-        EXISTS (
-            SELECT 1 FROM public.staff_memberships sm
-            WHERE sm.auth_user_id = auth.uid()
-            AND sm.role = 'panchayat_admin'
-            AND sm.is_active = TRUE
-            AND (sm.village_id = village_audit_logs.village_id OR sm.village_id = 'shirur-rural')
-        )
+        public.is_panchayat_admin(village_id) OR public.is_panchayat_admin('shirur-rural') OR public.is_panchayat_admin()
     );
 
 CREATE POLICY "Panchayat Admins can write village audit logs"
     ON public.village_audit_logs FOR INSERT
     TO authenticated
     WITH CHECK (
-        EXISTS (
-            SELECT 1 FROM public.staff_memberships sm
-            WHERE sm.auth_user_id = auth.uid()
-            AND sm.role = 'panchayat_admin'
-            AND sm.is_active = TRUE
-        )
+        public.is_panchayat_admin(village_id) OR public.is_panchayat_admin('shirur-rural') OR public.is_panchayat_admin()
     );

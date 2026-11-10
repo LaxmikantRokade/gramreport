@@ -77,7 +77,7 @@ EXCEPTION
 END $$;
 
 CREATE TABLE IF NOT EXISTS public.staff_users (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     auth_uid UUID NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
     staff_id VARCHAR(32) NOT NULL UNIQUE, -- e.g. "GP-S-00010"
     name VARCHAR(255) NOT NULL,
@@ -99,7 +99,7 @@ CREATE INDEX IF NOT EXISTS idx_staff_auth_uid ON public.staff_users(auth_uid);
 -- 4. RESIDENTS PROFILE TABLE
 -- -------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.residents (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     auth_uid UUID NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
     resident_id VARCHAR(32) NOT NULL UNIQUE, -- User-friendly format e.g. "GR-U-000108"
     name VARCHAR(255) NOT NULL,
@@ -179,7 +179,7 @@ CREATE INDEX IF NOT EXISTS idx_complaints_village_status ON public.complaints(vi
 CREATE INDEX IF NOT EXISTS idx_complaints_tracking_token ON public.complaints(tracking_token);
 
 CREATE TABLE IF NOT EXISTS public.complaint_status_events (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     complaint_id VARCHAR(32) NOT NULL REFERENCES public.complaints(id) ON DELETE CASCADE,
     event_type VARCHAR(50) NOT NULL,
     actor_name VARCHAR(255) NOT NULL,
@@ -192,7 +192,7 @@ CREATE TABLE IF NOT EXISTS public.complaint_status_events (
 CREATE INDEX IF NOT EXISTS idx_status_events_complaint ON public.complaint_status_events(complaint_id);
 
 CREATE TABLE IF NOT EXISTS public.complaint_public_updates (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     complaint_id VARCHAR(32) NOT NULL REFERENCES public.complaints(id) ON DELETE CASCADE,
     author_name VARCHAR(255) NOT NULL,
     message TEXT NOT NULL,
@@ -200,7 +200,7 @@ CREATE TABLE IF NOT EXISTS public.complaint_public_updates (
 );
 
 CREATE TABLE IF NOT EXISTS public.complaint_internal_notes (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     complaint_id VARCHAR(32) NOT NULL REFERENCES public.complaints(id) ON DELETE CASCADE,
     author_name VARCHAR(255) NOT NULL,
     author_staff_id VARCHAR(32) NOT NULL,
@@ -232,7 +232,7 @@ CREATE TABLE IF NOT EXISTS public.water_schedules (
 );
 
 CREATE TABLE IF NOT EXISTS public.water_schedule_audits (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     schedule_id VARCHAR(64) NOT NULL REFERENCES public.water_schedules(id) ON DELETE CASCADE,
     changed_by VARCHAR(255) NOT NULL,
     action VARCHAR(50) NOT NULL,
@@ -287,7 +287,7 @@ CREATE INDEX IF NOT EXISTS idx_village_audit_timestamp ON public.village_audit_l
 -- 8. COMPLAINT ATTACHMENTS & PRIVATE STORAGE BUCKET
 -- -------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.complaint_attachments (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     complaint_id VARCHAR(32) NOT NULL REFERENCES public.complaints(id) ON DELETE CASCADE,
     storage_bucket VARCHAR(100) NOT NULL DEFAULT 'complaint-photos',
     storage_path TEXT NOT NULL,

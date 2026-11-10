@@ -3,7 +3,7 @@
 
 -- 1. ATTACHMENT METADATA TABLE
 CREATE TABLE IF NOT EXISTS public.complaint_attachments (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     complaint_id VARCHAR(32) NOT NULL REFERENCES public.complaints(id) ON DELETE CASCADE,
     storage_bucket VARCHAR(100) NOT NULL DEFAULT 'complaint-photos',
     storage_path TEXT NOT NULL,
