@@ -1,0 +1,169 @@
+import React, { useEffect, useState } from 'react';
+import { Complaint, Language } from '../../types';
+import { translations } from '../../i18n/translations';
+import confetti from 'canvas-confetti';
+import { CheckCircle2, Copy, Check, Search, Home, WifiOff, ShieldCheck } from 'lucide-react';
+
+interface ComplaintConfirmationProps {
+  complaint: Complaint;
+  isOfflineQueued: boolean;
+  lang: Language;
+  onTrack: (id: string) => void;
+  onGoHome: () => void;
+}
+
+export const ComplaintConfirmation: React.FC<ComplaintConfirmationProps> = ({
+  complaint,
+  isOfflineQueued,
+  lang,
+  onTrack,
+  onGoHome
+}) => {
+  const t = translations[lang];
+  const [copiedId, setCopiedId] = useState(false);
+  const [copiedToken, setCopiedToken] = useState(false);
+
+  useEffect(() => {
+    if (!isOfflineQueued) {
+      try {
+        confetti({
+          particleCount: 50,
+          spread: 60,
+          origin: { y: 0.6 }
+        });
+      } catch (e) {
+        // Safe fallback
+      }
+    }
+  }, [isOfflineQueued]);
+
+  const copyToClipboard = (text: string, type: 'id' | 'token') => {
+    navigator.clipboard.writeText(text);
+    if (type === 'id') {
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 2000);
+    } else {
+      setCopiedToken(true);
+      setTimeout(() => setCopiedToken(false), 2000);
+    }
+  };
+
+  return (
+    <div className="max-w-md mx-auto sm:max-w-xl md:max-w-2xl px-4 pt-6 pb-24 text-center">
+      {/* Icon & Title */}
+      <div className="card-tactile-elevated p-6 space-y-4">
+        <div className="mx-auto w-16 h-16 rounded-full flex items-center justify-center shadow-inner text-white mb-2"
+          style={{ backgroundColor: isOfflineQueued ? '#D97706' : '#1E834B' }}
+        >
+          {isOfflineQueued ? (
+            <WifiOff className="w-8 h-8 text-white" />
+          ) : (
+            <CheckCircle2 className="w-9 h-9 text-white" />
+          )}
+        </div>
+
+        <h1 className="text-xl sm:text-2xl font-black text-[#0F3822] tracking-tight">
+          {isOfflineQueued ? t.confirmationOfflineTitle : t.confirmationTitle}
+        </h1>
+
+        {/* Status explanation */}
+        {isOfflineQueued ? (
+          <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm text-left flex items-start gap-2.5">
+            <span className="text-lg">⚠️</span>
+            <p className="leading-relaxed">
+              <strong>{t.offlineNoticeSuccess}</strong>
+            </p>
+          </div>
+        ) : (
+          <p className="text-xs sm:text-sm text-slate-600 max-w-sm mx-auto">
+            आपली तक्रार ग्रामपंचायत नोंदवहीत सुरक्षितपणे नोंदवण्यात आली आहे.
+          </p>
+        )}
+
+        {/* Reference ID Card */}
+        <div className="p-4 rounded-2xl bg-[#F8F6F0] border border-[#E3DFC9] text-left space-y-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                {t.complaintIdLabel}
+              </span>
+              <span className="text-lg font-black text-[#0F3822] tracking-wider">
+                {complaint.id}
+              </span>
+            </div>
+            <button
+              onClick={() => copyToClipboard(complaint.id, 'id')}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-[#0F3822] hover:bg-slate-50 active:scale-95 transition-all shadow-sm"
+            >
+              {copiedId ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedId ? t.copy : t.copy}</span>
+            </button>
+          </div>
+
+          {/* Secure high-entropy tracking token for guest verification */}
+          <div className="pt-2 border-t border-slate-200/80 flex items-center justify-between">
+            <div>
+              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                {t.trackingTokenLabel}
+              </span>
+              <span className="text-xs font-mono font-bold text-slate-700">
+                {complaint.trackingToken}
+              </span>
+            </div>
+            <button
+              onClick={() => copyToClipboard(complaint.trackingToken, 'token')}
+              className="text-[11px] font-medium text-[#1E834B] hover:underline"
+            >
+              {copiedToken ? '✓ Copied' : 'Copy Token'}
+            </button>
+          </div>
+        </div>
+
+        {/* First Progress Timeline Step */}
+        <div className="text-left p-3.5 rounded-xl bg-white border border-slate-200 space-y-2">
+          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+            {t.progressTimeline}
+          </span>
+          <div className="flex items-center gap-3">
+            <div className="w-7 h-7 rounded-full bg-emerald-100 text-[#1E834B] flex items-center justify-center font-bold text-xs shrink-0">
+              ✓
+            </div>
+            <div>
+              <div className="text-xs font-bold text-slate-800">
+                {t.timelineSteps.submitted}
+              </div>
+              <div className="text-[11px] text-slate-500">
+                {t.timelineSteps.submittedDesc}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="pt-2 space-y-2">
+          <button
+            onClick={() => onTrack(complaint.id)}
+            className="btn-primary w-full py-3 px-4 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <Search className="w-4 h-4 text-amber-300" />
+            <span>{t.trackComplaintBtn}</span>
+          </button>
+
+          <button
+            onClick={onGoHome}
+            className="btn-secondary w-full py-2.5 px-4 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Home className="w-4 h-4" />
+            <span>{t.backToHomeBtn}</span>
+          </button>
+        </div>
+
+        {/* Citizen privacy footer */}
+        <div className="flex items-center justify-center gap-1 text-[11px] text-slate-500 pt-2">
+          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+          <span>{t.privacyNoticeTitle} लागू</span>
+        </div>
+      </div>
+    </div>
+  );
+};

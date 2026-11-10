@@ -1,0 +1,613 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  ComplaintCategory, 
+  PriorityLevel, 
+  Language, 
+  Village, 
+  ComplaintDraft,
+  Complaint
+} from '../../types';
+import { translations } from '../../i18n/translations';
+import { storage } from '../../services/storage';
+import { 
+  Milestone, 
+  Droplets, 
+  Zap, 
+  Trash2, 
+  Sparkles, 
+  MoreHorizontal, 
+  Camera, 
+  X, 
+  MapPin, 
+  Save, 
+  Send, 
+  Info, 
+  AlertCircle,
+  CheckCircle2,
+  Navigation
+} from 'lucide-react';
+
+interface NewComplaintFormProps {
+  lang: Language;
+  village: Village;
+  isOnline: boolean;
+  onSuccess: (complaint: Complaint, isOfflineQueued: boolean) => void;
+  onCancel: () => void;
+}
+
+export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
+  lang,
+  village,
+  isOnline,
+  onSuccess,
+  onCancel
+}) => {
+  const t = translations[lang];
+
+  // Form State
+  const [category, setCategory] = useState<ComplaintCategory>('road');
+  const [priority, setPriority] = useState<PriorityLevel>('normal');
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [ward, setWard] = useState(village.wards[0] || '');
+  const [landmark, setLandmark] = useState('');
+  
+  // Media State
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+
+  // Location State
+  const [isDetectingLocation, setIsDetectingLocation] = useState(false);
+  const [locationCoordinates, setLocationCoordinates] = useState<{ lat: number; lng: number } | null>(null);
+  const [locationName, setLocationName] = useState('ग्रामपंचायत रस्ता, ' + village.nameMr);
+
+  // Draft / Status state
+  const [draftSavedToast, setDraftSavedToast] = useState(false);
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Load existing draft if present
+  useEffect(() => {
+    const existingDraft = storage.getDraft();
+    if (existingDraft) {
+      if (existingDraft.category) setCategory(existingDraft.category);
+      if (existingDraft.priority) setPriority(existingDraft.priority);
+      if (existingDraft.title) setTitle(existingDraft.title);
+      if (existingDraft.description) setDescription(existingDraft.description);
+      if (existingDraft.ward) setWard(existingDraft.ward);
+      if (existingDraft.landmark) setLandmark(existingDraft.landmark);
+      if (existingDraft.photoDataUrl) setPhotoUrl(existingDraft.photoDataUrl);
+      if (existingDraft.location?.latitude && existingDraft.location?.longitude) {
+        setLocationCoordinates({
+          lat: existingDraft.location.latitude,
+          lng: existingDraft.location.longitude
+        });
+        setLocationName(existingDraft.location.landmark || locationName);
+      }
+    }
+  }, []);
+
+  // Category Configuration
+  const categoryTiles: Array<{ id: ComplaintCategory; icon: any; color: string }> = [
+    { id: 'road', icon: Milestone, color: 'text-emerald-700 bg-emerald-50' },
+    { id: 'water', icon: Droplets, color: 'text-blue-700 bg-blue-50' },
+    { id: 'electricity', icon: Zap, color: 'text-amber-700 bg-amber-50' },
+    { id: 'waste', icon: Trash2, color: 'text-stone-700 bg-stone-50' },
+    { id: 'cleanliness', icon: Sparkles, color: 'text-teal-700 bg-teal-50' },
+    { id: 'other', icon: MoreHorizontal, color: 'text-slate-700 bg-slate-50' }
+  ];
+
+  // Save Draft
+  const handleSaveDraft = () => {
+    const draft: ComplaintDraft = {
+      id: `draft-${Date.now()}`,
+      category,
+      priority,
+      title,
+      description,
+      ward,
+      landmark,
+      location: locationCoordinates ? {
+        latitude: locationCoordinates.lat,
+        longitude: locationCoordinates.lng,
+        ward,
+        landmark: locationName,
+        villageName: village.id
+      } : undefined,
+      photoDataUrl: photoUrl || undefined,
+      lastSaved: new Date().toISOString()
+    };
+    storage.saveDraft(draft);
+    setDraftSavedToast(true);
+    setTimeout(() => setDraftSavedToast(false), 3000);
+  };
+
+  // Mock Photo Upload Simulation with preview & validation
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Validate size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      alert('Photo size exceeds 5MB limit');
+      return;
+    }
+
+    setIsUploadingPhoto(true);
+    setUploadProgress(15);
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      setTimeout(() => setUploadProgress(60), 200);
+      setTimeout(() => {
+        setUploadProgress(100);
+        setIsUploadingPhoto(false);
+        setPhotoUrl(event.target?.result as string);
+      }, 500);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Quick preset photos for demo testing
+  const setPresetPhoto = (url: string) => {
+    setPhotoUrl(url);
+  };
+
+  // Location handler (optional GPS)
+  const handleDetectLocation = () => {
+    setIsDetectingLocation(true);
+    if ('geolocation' in navigator) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          setLocationCoordinates({
+            lat: position.coords.latitude,
+            lng: position.coords.longitude
+          });
+          setLocationName(`${village.nameMr}, वॉर्ड ${ward.slice(0, 7)} (GPS Verified)`);
+          setIsDetectingLocation(false);
+        },
+        () => {
+          // Graceful fallback for simulator / permission denied
+          setLocationCoordinates({
+            lat: 18.8256,
+            lng: 74.3789
+          });
+          setLocationName(`ग्रामपंचायत रस्ता, गावकूडी (${ward})`);
+          setIsDetectingLocation(false);
+        },
+        { timeout: 5000 }
+      );
+    } else {
+      setLocationCoordinates({ lat: 18.8256, lng: 74.3789 });
+      setIsDetectingLocation(false);
+    }
+  };
+
+  // Validation & Submission
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const errors: Record<string, string> = {};
+
+    if (!category) errors.category = t.valCategoryRequired;
+    if (!title || title.trim().length < 5) errors.title = t.valTitleRequired;
+    if (!description || description.trim().length < 10) errors.desc = t.valDescRequired;
+    if (!ward) errors.ward = t.valWardRequired;
+
+    if (Object.keys(errors).length > 0) {
+      setValidationErrors(errors);
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    const complaintData = {
+      villageId: village.id,
+      category,
+      priority,
+      title: title.trim(),
+      description: description.trim(),
+      ward,
+      landmark: landmark.trim() || locationName,
+      location: locationCoordinates ? {
+        latitude: locationCoordinates.lat,
+        longitude: locationCoordinates.lng,
+        ward,
+        landmark: locationName,
+        villageName: village.nameMr
+      } : undefined,
+      photoUrl: photoUrl || undefined
+    };
+
+    setTimeout(() => {
+      if (!isOnline) {
+        // Offline handling: Queue locally
+        const offlineDraft: ComplaintDraft = {
+          id: `queue-${Date.now()}`,
+          ...complaintData,
+          photoDataUrl: photoUrl || undefined,
+          lastSaved: new Date().toISOString(),
+          isQueuedOffline: true
+        };
+        storage.queueOfflineComplaint(offlineDraft);
+        setIsSubmitting(false);
+
+        // Dummy placeholder complaint object for offline confirmation screen
+        const dummyOfflineComplaint: Complaint = {
+          id: '#OFFLINE-QUEUED',
+          trackingToken: `OFFLINE-${Date.now().toString().slice(-4)}`,
+          reporterId: 'resident-demo-current',
+          villageId: village.id,
+          category,
+          priority,
+          title: title.trim(),
+          description: description.trim(),
+          ward,
+          landmark: locationName,
+          status: 'submitted',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          publicUpdates: [],
+          events: []
+        };
+        onSuccess(dummyOfflineComplaint, true);
+      } else {
+        // Online submission
+        const result = storage.createComplaint(complaintData);
+        setIsSubmitting(false);
+        onSuccess(result.complaint, false);
+      }
+    }, 600);
+  };
+
+  return (
+    <div className="max-w-md mx-auto sm:max-w-xl md:max-w-2xl px-4 pt-3 pb-24">
+      {/* Top Title Bar */}
+      <div className="flex items-center justify-between mb-4">
+        <div>
+          <h1 className="text-xl font-black text-[#0F3822] tracking-tight">
+            {t.newComplaintTitle}
+          </h1>
+          <p className="text-xs text-[#64748B]">
+            {village.nameMr} • {village.districtMr}
+          </p>
+        </div>
+        <button
+          onClick={onCancel}
+          className="text-xs font-semibold text-slate-500 hover:text-slate-800 px-3 py-1.5 rounded-lg border border-slate-200"
+        >
+          {t.cancel}
+        </button>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {/* 1. Category Selection - 6 tactile tiles */}
+        <div className="card-tactile p-4">
+          <label className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-2.5">
+            {t.stepCategory} <span className="text-red-500">*</span>
+          </label>
+          <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            {categoryTiles.map((cat) => {
+              const Icon = cat.icon;
+              const isSelected = category === cat.id;
+              return (
+                <button
+                  type="button"
+                  key={cat.id}
+                  onClick={() => {
+                    setCategory(cat.id);
+                    if (validationErrors.category) {
+                      setValidationErrors(prev => ({ ...prev, category: '' }));
+                    }
+                  }}
+                  className={`tile-category p-3 flex flex-col items-center justify-center gap-1.5 transition-all text-center ${
+                    isSelected ? 'selected ring-2 ring-[#1E834B]' : 'hover:border-slate-300'
+                  }`}
+                >
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${cat.color} ${
+                    isSelected ? 'scale-110 shadow-sm' : ''
+                  }`}>
+                    <Icon className="w-5 h-5" />
+                  </div>
+                  <span className={`text-xs font-bold ${isSelected ? 'text-[#0F3822]' : 'text-slate-700'}`}>
+                    {t.categories[cat.id]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {validationErrors.category && (
+            <p className="text-xs text-red-600 mt-2 flex items-center gap-1">
+              <AlertCircle className="w-3.5 h-3.5" />
+              {validationErrors.category}
+            </p>
+          )}
+        </div>
+
+        {/* 2. Priority Radio Selector */}
+        <div className="card-tactile p-4">
+          <label className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-2">
+            {t.stepPriority} <span className="text-red-500">*</span>
+          </label>
+          <div className="grid grid-cols-3 gap-2">
+            {(['normal', 'high', 'urgent'] as PriorityLevel[]).map((p) => {
+              const isSelected = priority === p;
+              const styles = {
+                normal: { dot: 'bg-emerald-500', activeBg: 'bg-emerald-50 border-emerald-500' },
+                high: { dot: 'bg-amber-500', activeBg: 'bg-amber-50 border-amber-500' },
+                urgent: { dot: 'bg-red-500', activeBg: 'bg-red-50 border-red-500' }
+              }[p];
+
+              return (
+                <button
+                  type="button"
+                  key={p}
+                  onClick={() => setPriority(p)}
+                  className={`py-2 px-2.5 rounded-xl border text-center transition-all flex items-center justify-center gap-1.5 ${
+                    isSelected
+                      ? `${styles.activeBg} font-bold text-[#0F3822] shadow-sm`
+                      : 'border-slate-200 text-slate-700 bg-white hover:bg-slate-50'
+                  }`}
+                >
+                  <span className={`w-2 h-2 rounded-full ${styles.dot}`} />
+                  <span className="text-xs">{t.priorities[p]}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[11px] text-[#64748B] mt-2 bg-slate-50 p-2 rounded-lg">
+            ℹ️ {t.priorityHints[priority]}
+          </p>
+        </div>
+
+        {/* 3. Title & Description */}
+        <div className="card-tactile p-4 space-y-3">
+          <div>
+            <label className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-1.5">
+              {t.titleLabel} <span className="text-red-500">*</span>
+            </label>
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (validationErrors.title) setValidationErrors(prev => ({ ...prev, title: '' }));
+              }}
+              placeholder={t.titlePlaceholder}
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 bg-[#FDFCFB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E834B] ${
+                validationErrors.title ? 'border-red-400' : 'border-slate-200'
+              }`}
+            />
+            {validationErrors.title && (
+              <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5" />
+                {validationErrors.title}
+              </p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-1.5">
+              {t.descLabel} <span className="text-red-500">*</span>
+            </label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => {
+                setDescription(e.target.value);
+                if (validationErrors.desc) setValidationErrors(prev => ({ ...prev, desc: '' }));
+              }}
+              placeholder={t.descPlaceholder}
+              className={`w-full px-3.5 py-2.5 rounded-xl border text-xs sm:text-sm text-slate-800 bg-[#FDFCFB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E834B] ${
+                validationErrors.desc ? 'border-red-400' : 'border-slate-200'
+              }`}
+            />
+            {validationErrors.desc && (
+              <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5" />
+                {validationErrors.desc}
+              </p>
+            )}
+          </div>
+
+          {/* Ward Selector */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+            <div>
+              <label className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-1.5">
+                {t.wardLabel} <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={ward}
+                onChange={(e) => setWard(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 bg-[#FDFCFB] focus:outline-none focus:ring-2 focus:ring-[#1E834B]"
+              >
+                {village.wards.map((w) => (
+                  <option key={w} value={w}>{w}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-1.5">
+                {t.landmarkLabel}
+              </label>
+              <input
+                type="text"
+                value={landmark}
+                onChange={(e) => setLandmark(e.target.value)}
+                placeholder={t.landmarkPlaceholder}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 bg-[#FDFCFB] focus:outline-none focus:ring-2 focus:ring-[#1E834B]"
+              >
+              </input>
+            </div>
+          </div>
+        </div>
+
+        {/* 4. Photo Upload matching visual reference */}
+        <div className="card-tactile p-4">
+          <div className="flex items-center justify-between mb-2">
+            <label className="text-xs font-bold text-[#0F3822] uppercase tracking-wider">
+              {t.photoTitle}
+            </label>
+            <span className="text-[10px] text-slate-500 font-medium">Max 5MB (JPG/PNG)</span>
+          </div>
+
+          <p className="text-[11px] text-slate-500 mb-3">
+            {t.photoHint}
+          </p>
+
+          {photoUrl ? (
+            <div className="relative rounded-2xl overflow-hidden border border-slate-300 w-full max-w-xs aspect-video bg-black/5">
+              <img src={photoUrl} alt="Complaint preview" className="w-full h-full object-cover" />
+              <button
+                type="button"
+                onClick={() => setPhotoUrl(null)}
+                className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <label className="border-2 border-dashed border-emerald-300 hover:border-emerald-500 bg-emerald-50/40 rounded-2xl p-5 flex flex-col items-center justify-center cursor-pointer transition-colors group">
+                <div className="w-12 h-12 rounded-full bg-white shadow-sm flex items-center justify-center text-[#1E834B] mb-2 group-hover:scale-110 transition-transform">
+                  <Camera className="w-6 h-6" />
+                </div>
+                <span className="text-xs font-bold text-[#0F3822]">
+                  + {t.addPhotoBtn}
+                </span>
+                <span className="text-[10px] text-slate-500 mt-0.5">
+                  कॅमेऱ्याने फोटो काढा किंवा गॅलरीतून निवडा
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileChange}
+                  className="hidden"
+                />
+              </label>
+
+              {/* Sample Photo Presets for Quick Testing in Simulator */}
+              <div className="flex items-center gap-2 pt-1 overflow-x-auto pb-1">
+                <span className="text-[10px] font-bold text-slate-500 shrink-0">नमुना फोटो (Presets):</span>
+                <button
+                  type="button"
+                  onClick={() => setPresetPhoto('https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=800&q=80')}
+                  className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-700 font-medium shrink-0"
+                >
+                  रस्ता खड्डे (Road)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPresetPhoto('https://images.unsplash.com/photo-1541888946425-d0fbb186f5f7?auto=format&fit=crop&w=800&q=80')}
+                  className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-700 font-medium shrink-0"
+                >
+                  पाणीपुरवठा (Water)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPresetPhoto('https://images.unsplash.com/photo-1509114397022-ed747cca3f65?auto=format&fit=crop&w=800&q=80')}
+                  className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-700 font-medium shrink-0"
+                >
+                  विजेचा खांब (Light)
+                </button>
+              </div>
+            </div>
+          )}
+
+          {isUploadingPhoto && (
+            <div className="mt-2 space-y-1">
+              <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden">
+                <div
+                  className="bg-[#1E834B] h-1.5 transition-all duration-300"
+                  style={{ width: `${uploadProgress}%` }}
+                />
+              </div>
+              <p className="text-[10px] text-slate-500 text-right">Uploading... {uploadProgress}%</p>
+            </div>
+          )}
+        </div>
+
+        {/* 5. Location Section with explicit explanation */}
+        <div className="card-tactile p-4">
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="text-xs font-bold text-[#0F3822] uppercase tracking-wider flex items-center gap-1.5">
+              <MapPin className="w-4 h-4 text-[#1E834B]" />
+              <span>{t.locationTitle}</span>
+            </label>
+            {locationCoordinates && (
+              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3" />
+                {t.locationDetected}
+              </span>
+            )}
+          </div>
+
+          <p className="text-[11px] text-slate-500 mb-3 leading-relaxed">
+            {t.locationRequestedExplain}
+          </p>
+
+          <div className="p-3 bg-[#F8F6F0] rounded-xl border border-[#E3DFC9] flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Navigation className="w-4 h-4 text-[#0F3822] shrink-0" />
+              <span className="text-xs font-semibold text-slate-800 truncate">
+                {locationName}
+              </span>
+            </div>
+            <button
+              type="button"
+              disabled={isDetectingLocation}
+              onClick={handleDetectLocation}
+              className="px-3 py-1.5 rounded-lg bg-[#0F3822] text-white text-xs font-semibold hover:bg-[#165634] active:scale-95 transition-all shrink-0 flex items-center gap-1"
+            >
+              {isDetectingLocation ? 'शोधत आहे...' : t.detectLocationBtn}
+            </button>
+          </div>
+        </div>
+
+        {/* 6. Offline Draft banner matching visual reference */}
+        <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-950 to-[#0F3822] text-white flex items-center justify-between gap-3 shadow-sm border border-emerald-800">
+          <div>
+            <h4 className="text-xs font-bold text-amber-300">
+              {t.offlineDraftNotice}
+            </h4>
+            <p className="text-[11px] text-emerald-100 mt-0.5">
+              {t.offlineDraftSub}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleSaveDraft}
+            className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 active:bg-white/30 text-white text-xs font-semibold border border-white/20 shrink-0 flex items-center gap-1 transition-colors"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>{t.saveDraftBtn}</span>
+          </button>
+        </div>
+
+        {draftSavedToast && (
+          <div className="p-2.5 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold text-center animate-fade-in">
+            ✓ {t.draftSavedMsg}
+          </div>
+        )}
+
+        {/* 7. Action Button: Submit Complaint */}
+        <div className="pt-2">
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="btn-primary w-full py-3.5 px-4 text-base font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            {isSubmitting ? (
+              <span>{t.submittingBtn}</span>
+            ) : (
+              <>
+                <Send className="w-5 h-5 text-amber-300" />
+                <span>{t.submitComplaintBtn}</span>
+              </>
+            )}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};

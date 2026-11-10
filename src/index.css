@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --color-cream: #FBF9F4;
+    --color-cream-card: #FFFFFF;
+    --color-cream-muted: #F3EFE6;
+    --color-forest: #0F3822;
+    --color-forest-dark: #0A2617;
+    --color-forest-light: #165634;
+    --color-leaf: #1E834B;
+    --color-leaf-light: #E8F5E9;
+    --color-marigold: #D97706;
+    --color-marigold-light: #FEF3C7;
+    --color-urgent: #DC2626;
+    --color-urgent-light: #FEE2E2;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+    background-color: #F8F6F0;
+    color: #1A2E22;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+/* Subtle 3D Tactile Card Shadows & Borders */
+.card-tactile {
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 56, 34, 0.08);
+  box-shadow: 0 4px 12px -2px rgba(15, 56, 34, 0.06), 0 2px 4px -1px rgba(15, 56, 34, 0.04);
+  border-radius: 1.25rem;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-tactile:active {
+  transform: translateY(1px);
+  box-shadow: 0 2px 6px -1px rgba(15, 56, 34, 0.05);
+}
+
+.card-tactile-elevated {
+  background: #FFFFFF;
+  border: 1px solid rgba(15, 56, 34, 0.1);
+  box-shadow: 0 10px 25px -4px rgba(15, 56, 34, 0.08), 0 4px 8px -2px rgba(15, 56, 34, 0.04);
+  border-radius: 1.5rem;
+}
+
+/* Button Pressed States */
+.btn-primary {
+  background-color: #0F3822;
+  color: #FFFFFF;
+  font-weight: 600;
+  border-radius: 0.875rem;
+  box-shadow: 0 4px 10px rgba(15, 56, 34, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  transition: all 0.15s ease-in-out;
+}
+
+.btn-primary:active {
+  transform: translateY(1px);
+  box-shadow: 0 2px 5px rgba(15, 56, 34, 0.2), inset 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.btn-secondary {
+  background-color: #FFFFFF;
+  border: 1px solid rgba(15, 56, 34, 0.15);
+  color: #0F3822;
+  font-weight: 600;
+  border-radius: 0.875rem;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.04);
+  transition: all 0.15s ease-in-out;
+}
+
+.btn-secondary:active {
+  background-color: #F8F6F0;
+  transform: translateY(1px);
+}
+
+/* Category tactile tile */
+.tile-category {
+  border: 1.5px solid #E2E8F0;
+  border-radius: 1rem;
+  background: #FFFFFF;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tile-category.selected {
+  border-color: #1E834B;
+  background: #E8F5E9;
+  box-shadow: 0 4px 12px rgba(30, 131, 75, 0.15);
+}
+
+/* Custom scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #F1EFEA;
+}
+::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
+}
