@@ -1,32 +1,41 @@
 import React from 'react';
-import { Language } from '../../types';
-import { Home, PlusCircle, Search, Bell, Shield } from 'lucide-react';
+import { Language, StaffUser } from '../../types';
+import { Home, PlusCircle, Search, Bell, Shield, Droplets } from 'lucide-react';
 
 interface BottomNavProps {
   currentTab: string;
   onTabChange: (tab: string) => void;
   lang: Language;
   currentRole: 'resident' | 'staff';
+  staffUser: StaffUser | null;
 }
 
 export const BottomNav: React.FC<BottomNavProps> = ({
   currentTab,
   onTabChange,
   lang,
-  currentRole
+  currentRole,
+  staffUser
 }) => {
   const isResident = currentRole === 'resident';
 
   const residentNavItems = [
     { id: 'home', labelMr: 'मुख्य पृष्ठ', labelHi: 'मुख्य पृष्ठ', labelEn: 'Home', icon: Home },
+    { id: 'village_updates', labelMr: 'घडामोडी व पाणी', labelHi: 'अपडेट व जल', labelEn: 'Updates', icon: Bell },
     { id: 'new', labelMr: 'तक्रार नोंदवा', labelHi: 'शिकायत दर्ज', labelEn: 'Report', icon: PlusCircle, isPrimary: true },
-    { id: 'track', labelMr: 'तक्रार स्थिती', labelHi: 'स्थिति', labelEn: 'Track', icon: Search },
-    { id: 'announcements', labelMr: 'सूचना व संपर्क', labelHi: 'सूचना व संपर्क', labelEn: 'Notice/Help', icon: Bell }
+    { id: 'track', labelMr: 'तक्रार स्थिती', labelHi: 'स्थिति', labelEn: 'Track', icon: Search }
   ];
 
-  const staffNavItems = [
-    { id: 'staff_dashboard', labelMr: 'डॅशबोर्ड', labelHi: 'डैशबोर्ड', labelEn: 'Dashboard', icon: Home },
-    { id: 'staff_announcements', labelMr: 'सूचना व्यवस्थापन', labelHi: 'सूचना प्रबंधन', labelEn: 'Notices', icon: Bell },
+  const isWaterManager = staffUser?.role === 'water_manager';
+
+  const staffNavItems = isWaterManager ? [
+    { id: 'water_dashboard', labelMr: 'पाणी व्यवस्थापन', labelHi: 'जल प्रबंधन', labelEn: 'Water Desk', icon: Droplets },
+    { id: 'village_updates', labelMr: 'गावातील अपडेट', labelHi: 'गाँव अपडेट', labelEn: 'Updates', icon: Bell },
+    { id: 'resident_preview', labelMr: 'नागरिक दृश्य', labelHi: 'नागरिक दृश्य', labelEn: 'Citizen View', icon: Shield }
+  ] : [
+    { id: 'staff_dashboard', labelMr: 'तक्रारी डॅशबोर्ड', labelHi: 'डैशबोर्ड', labelEn: 'Complaints', icon: Home },
+    { id: 'water_dashboard', labelMr: 'पाणीपुरवठा', labelHi: 'जलापूर्ति', labelEn: 'Water Desk', icon: Droplets },
+    { id: 'village_updates', labelMr: 'घडामोडी', labelHi: 'अपडेट्स', labelEn: 'Updates', icon: Bell },
     { id: 'resident_preview', labelMr: 'नागरिक दृश्य', labelHi: 'नागरिक दृश्य', labelEn: 'Citizen View', icon: Shield }
   ];
 
@@ -51,7 +60,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
               <button
                 key={item.id}
                 onClick={() => onTabChange(item.id)}
-                className="flex flex-col items-center -mt-5 focus:outline-none group"
+                className="flex flex-col items-center -mt-5 focus:outline-none group cursor-pointer"
               >
                 <div className="w-13 h-13 rounded-full bg-[#0F3822] text-amber-300 flex items-center justify-center shadow-lg border-4 border-[#F8F6F0] group-hover:bg-[#165634] group-active:scale-95 transition-all">
                   <Icon className="w-6 h-6 text-white" />
@@ -67,7 +76,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
             <button
               key={item.id}
               onClick={() => onTabChange(item.id)}
-              className={`flex-1 flex flex-col items-center py-1 px-1 rounded-xl transition-colors ${
+              className={`flex-1 flex flex-col items-center py-1 px-1 rounded-xl transition-colors cursor-pointer ${
                 isActive
                   ? 'text-[#0F3822] font-bold'
                   : 'text-[#64748B] hover:text-[#0F3822]'

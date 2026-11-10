@@ -13,7 +13,8 @@ import {
   MapPin, 
   LogOut,
   Building2,
-  Calendar
+  Calendar,
+  Droplets
 } from 'lucide-react';
 
 interface StaffDashboardProps {
@@ -23,6 +24,7 @@ interface StaffDashboardProps {
   lang: Language;
   onSelectComplaint: (complaint: Complaint) => void;
   onLogout: () => void;
+  onNavigateWaterDesk?: () => void;
 }
 
 export const StaffDashboard: React.FC<StaffDashboardProps> = ({
@@ -31,7 +33,8 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   complaints,
   lang,
   onSelectComplaint,
-  onLogout
+  onLogout,
+  onNavigateWaterDesk
 }) => {
   const t = translations[lang];
 
@@ -189,6 +192,34 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
           <span className="text-[10px] text-slate-500 mt-0.5 block">तातडीचे / मुदत पार</span>
         </div>
       </div>
+
+      {/* Water Supply Desk Shortcut */}
+      {onNavigateWaterDesk && (
+        <div 
+          onClick={onNavigateWaterDesk}
+          className="card-tactile p-3.5 bg-gradient-to-r from-blue-900 to-[#0F3822] text-white flex items-center justify-between cursor-pointer hover:shadow-md transition-all group"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300 font-bold group-hover:scale-105 transition-transform">
+              <Droplets className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5">
+                <h3 className="text-xs sm:text-sm font-black text-white">
+                  जल व्यवस्थापन कक्ष (Water Supply Desk)
+                </h3>
+                <span className="px-1.5 py-0.2 rounded bg-amber-400 text-slate-900 text-[10px] font-bold">
+                  व्यवस्थापक
+                </span>
+              </div>
+              <p className="text-[11px] text-blue-200 mt-0.5">
+                पाणीपुरवठा वेळापत्रक प्रसिद्ध करा, विलंब किंवा बदल नोंदवा.
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="w-5 h-5 text-blue-300 group-hover:translate-x-1 transition-transform" />
+        </div>
+      )}
 
       {/* Search & Filter Bar matching Screen 4 of visual reference */}
       <div className="card-tactile p-3 space-y-2">

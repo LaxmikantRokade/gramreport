@@ -91,7 +91,7 @@ export const RoleSwitcherModal: React.FC<RoleSwitcherModalProps> = ({
               onClose();
             }}
             className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
-              currentRole === 'staff'
+              currentRole === 'staff' && staffUser?.role !== 'water_manager'
                 ? 'border-amber-500 bg-amber-50/70 ring-1 ring-amber-500'
                 : 'border-slate-200 bg-white hover:border-slate-300'
             }`}
@@ -110,7 +110,40 @@ export const RoleSwitcherModal: React.FC<RoleSwitcherModalProps> = ({
                   </span>
                 </div>
                 <span className="text-xs text-slate-500 block">
-                  {staffUser ? `लॉग इन: ${staffUser.name}` : 'तक्रारींचे निवारण, विभाग नेमणूक, अंतर्गत शेरे.'}
+                  {staffUser && staffUser.role !== 'water_manager' ? `लॉग इन: ${staffUser.name}` : 'तक्रारींचे निवारण, विभाग नेमणूक, अंतर्गत शेरे.'}
+                </span>
+              </div>
+            </div>
+            <ArrowRight className="w-4 h-4 text-slate-400" />
+          </div>
+
+          {/* Option 3: Water Supply Manager Mode */}
+          <div
+            onClick={() => {
+              onOpenStaffAuth();
+              onClose();
+            }}
+            className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between ${
+              currentRole === 'staff' && staffUser?.role === 'water_manager'
+                ? 'border-blue-500 bg-blue-50/70 ring-1 ring-blue-500'
+                : 'border-slate-200 bg-white hover:border-slate-300'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-900 flex items-center justify-center font-bold">
+                💧
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <h4 className="text-sm font-bold text-slate-900">
+                    {t.waterManagerRole}
+                  </h4>
+                  <span className="text-[10px] bg-blue-200 text-blue-900 px-1.5 py-0.2 rounded font-bold">
+                    जल कक्ष
+                  </span>
+                </div>
+                <span className="text-xs text-slate-500 block">
+                  {staffUser?.role === 'water_manager' ? `लॉग इन: ${staffUser.name}` : 'वेळापत्रक प्रसिद्ध करणे, विलंब नोंदवणे, पूर्ववत वेळ देणे.'}
                 </span>
               </div>
             </div>

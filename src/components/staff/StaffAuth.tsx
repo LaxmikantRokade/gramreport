@@ -99,7 +99,7 @@ export const StaffAuth: React.FC<StaffAuthProps> = ({
                       <div className={`w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold ${
                         isSelected ? 'bg-[#0F3822] text-white' : 'bg-slate-100 text-slate-600'
                       }`}>
-                        {account.name.slice(0, 1)}
+                        {account.role === 'water_manager' ? '💧' : account.name.slice(0, 1)}
                       </div>
                       <div>
                         <h4 className="text-xs font-bold text-slate-800">

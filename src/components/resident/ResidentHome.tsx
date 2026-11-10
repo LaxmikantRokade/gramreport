@@ -1,7 +1,8 @@
 import React from 'react';
-import { Complaint, Announcement, EmergencyContact, Language, Village } from '../../types';
+import { Complaint, Announcement, EmergencyContact, Language, Village, VillageUpdate } from '../../types';
 import { translations } from '../../i18n/translations';
 import { Badge } from '../common/Badge';
+import { HeroUpdatesSection } from './HeroUpdatesSection';
 import { PlusCircle, Search, PhoneCall, ChevronRight, AlertTriangle, ShieldCheck, MapPin } from 'lucide-react';
 
 interface ResidentHomeProps {
@@ -10,9 +11,11 @@ interface ResidentHomeProps {
   complaints: Complaint[];
   announcements: Announcement[];
   emergencyContacts: EmergencyContact[];
+  villageUpdates: VillageUpdate[];
   onNavigateNew: () => void;
   onNavigateTrack: (complaintId?: string) => void;
   onNavigateAnnouncements: () => void;
+  onNavigateVillageUpdates: () => void;
 }
 
 export const ResidentHome: React.FC<ResidentHomeProps> = ({
@@ -21,9 +24,11 @@ export const ResidentHome: React.FC<ResidentHomeProps> = ({
   complaints,
   announcements,
   emergencyContacts,
+  villageUpdates,
   onNavigateNew,
   onNavigateTrack,
-  onNavigateAnnouncements
+  onNavigateAnnouncements,
+  onNavigateVillageUpdates
 }) => {
   const t = translations[lang];
   const [quickTrackInput, setQuickTrackInput] = React.useState('');
@@ -69,6 +74,14 @@ export const ResidentHome: React.FC<ResidentHomeProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Prominent Latest Village Updates Hero Section */}
+      <HeroUpdatesSection
+        updates={villageUpdates}
+        lang={lang}
+        onSeeAllUpdates={onNavigateVillageUpdates}
+        onSelectUpdate={() => onNavigateVillageUpdates()}
+      />
 
       {/* Quick Track Input Bar */}
       <form onSubmit={handleQuickTrackSubmit} className="card-tactile p-3 flex items-center gap-2">

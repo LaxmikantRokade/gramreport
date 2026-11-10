@@ -129,10 +129,76 @@ export interface EmergencyContact {
   isDemoSample: boolean;
 }
 
+export type WaterScheduleStatus = 'scheduled' | 'live' | 'delayed' | 'cancelled' | 'completed';
+
+export type VillageUpdateType = 
+  | 'water_supply'       // Regular or rescheduled water supply
+  | 'water_delayed'      // Delay notice with reason and estimated resumption
+  | 'water_cancelled'    // Cancellation notice with reason
+  | 'maintenance'        // Pipeline, valve or pump maintenance notice
+  | 'general';           // General Gram Panchayat official announcement
+
+export interface WaterScheduleChangeAudit {
+  id: string;
+  timestamp: string; // ISO string in Asia/Kolkata context
+  changedBy: string; // Staff name & role
+  action: 'created' | 'rescheduled' | 'delayed' | 'cancelled' | 'status_update' | 'edited';
+  summary: string;
+  previousStatus?: WaterScheduleStatus;
+  newStatus?: WaterScheduleStatus;
+  reason?: string;
+}
+
+export interface WaterSchedule {
+  id: string;
+  villageId: string;
+  title: string;
+  ward: string; // Specific ward or "संपूर्ण गाव (Entire Village)"
+  date: string; // YYYY-MM-DD
+  startTime: string; // e.g. "06:30"
+  endTime: string; // e.g. "08:30"
+  status: WaterScheduleStatus;
+  recurrence?: 'none' | 'daily' | 'alternate' | 'weekdays';
+  message: string;
+  reasonForChange?: string;
+  estimatedRestorationTime?: string; // for delayed/cancelled
+  pressureLevel?: 'normal' | 'low' | 'high';
+  isPublished: boolean;
+  createdAt: string;
+  updatedAt: string;
+  publishedBy: string;
+  changeHistory: WaterScheduleChangeAudit[];
+}
+
+export interface VillageUpdate {
+  id: string;
+  villageId: string;
+  type: VillageUpdateType;
+  titleMr: string;
+  titleHi: string;
+  titleEn: string;
+  contentMr: string;
+  contentHi: string;
+  contentEn: string;
+  ward: string;
+  date: string;
+  timeRange?: string; // e.g. "सकाळी ०६:३० ते ०८:३०"
+  statusTextMr: string;
+  statusTextHi: string;
+  statusTextEn: string;
+  statusTone: 'info' | 'success' | 'warning' | 'danger' | 'neutral';
+  isUrgent?: boolean;
+  relatedWaterScheduleId?: string;
+  authorName: string;
+  authorRole: string;
+  publishedAt: string; // ISO
+  isPublished: boolean;
+}
+
 export interface StaffUser {
   id: string;
   name: string;
-  role: 'staff' | 'admin' | 'sarpanch' | 'gram_sevak';
+  role: 'staff' | 'admin' | 'sarpanch' | 'gram_sevak' | 'water_manager';
   roleTitleMr: string;
   roleTitleEn: string;
   villageId: string;

@@ -5,7 +5,9 @@ import {
   Complaint, 
   StaffUser, 
   Announcement, 
-  EmergencyContact 
+  EmergencyContact,
+  VillageUpdate,
+  WaterSchedule
 } from './types';
 import { storage, DEMO_VILLAGES, DEMO_STAFF_ACCOUNTS } from './services/storage';
 import { Header } from './components/common/Header';
@@ -15,10 +17,13 @@ import { NewComplaintForm } from './components/resident/NewComplaintForm';
 import { ComplaintConfirmation } from './components/resident/ComplaintConfirmation';
 import { TrackComplaint } from './components/resident/TrackComplaint';
 import { AnnouncementsView } from './components/resident/AnnouncementsView';
+import { VillageUpdatesPage } from './components/resident/VillageUpdatesPage';
 import { StaffAuth } from './components/staff/StaffAuth';
 import { StaffDashboard } from './components/staff/StaffDashboard';
 import { StaffComplaintDetail } from './components/staff/StaffComplaintDetail';
 import { StaffAnnouncements } from './components/staff/StaffAnnouncements';
+import { WaterManagerDashboard } from './components/water/WaterManagerDashboard';
+import { CreateEditWaterSchedule } from './components/water/CreateEditWaterSchedule';
 import { VillageSelectorModal } from './components/shared/VillageSelectorModal';
 import { RoleSwitcherModal } from './components/shared/RoleSwitcherModal';
 import { OfflineNoticeBar } from './components/shared/OfflineNoticeBar';
@@ -34,11 +39,12 @@ export const App: React.FC = () => {
   const [staffUser, setStaffUser] = useState<StaffUser | null>(() => storage.getCurrentStaffSession());
 
   // Navigation State
-  // Tabs: 'home' | 'new' | 'track' | 'announcements' | 'confirmation' | 'staff_auth' | 'staff_dashboard' | 'staff_detail' | 'staff_announcements'
+  // Tabs: 'home' | 'new' | 'track' | 'announcements' | 'confirmation' | 'staff_auth' | 'staff_dashboard' | 'staff_detail' | 'staff_announcements' | 'village_updates' | 'water_dashboard' | 'water_form'
   const [currentTab, setCurrentTab] = useState<string>('home');
   const [selectedComplaintId, setSelectedComplaintId] = useState<string | undefined>(undefined);
   const [selectedComplaintForDetail, setSelectedComplaintForDetail] = useState<Complaint | null>(null);
   const [lastSubmittedComplaint, setLastSubmittedComplaint] = useState<{ complaint: Complaint; isOffline: boolean } | null>(null);
+  const [editingSchedule, setEditingSchedule] = useState<WaterSchedule | null>(null);
 
   // Modals
   const [isVillageModalOpen, setIsVillageModalOpen] = useState(false);
@@ -48,6 +54,8 @@ export const App: React.FC = () => {
   const [complaints, setComplaints] = useState<Complaint[]>([]);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
   const [emergencyContacts, setEmergencyContacts] = useState<EmergencyContact[]>([]);
+  const [villageUpdates, setVillageUpdates] = useState<VillageUpdate[]>([]);
+  const [waterSchedules, setWaterSchedules] = useState<WaterSchedule[]>([]);
   const [offlineQueueCount, setOfflineQueueCount] = useState<number>(0);
 
   // Sync data from storage
@@ -59,6 +67,8 @@ export const App: React.FC = () => {
     }
     setAnnouncements(storage.getAnnouncements(village.id));
     setEmergencyContacts(storage.getEmergencyContacts(village.id));
+    setVillageUpdates(storage.getVillageUpdates(village.id));
+    setWaterSchedules(storage.getWaterSchedules(village.id));
     setOfflineQueueCount(storage.getOfflineQueue().length);
   };
 
@@ -87,7 +97,11 @@ export const App: React.FC = () => {
   const handleOpenStaffAuth = () => {
     if (staffUser) {
       setCurrentRole('staff');
-      setCurrentTab('staff_dashboard');
+      if (staffUser.role === 'water_manager') {
+        setCurrentTab('water_dashboard');
+      } else {
+        setCurrentTab('staff_dashboard');
+      }
     } else {
       setCurrentTab('staff_auth');
     }
@@ -98,7 +112,11 @@ export const App: React.FC = () => {
     storage.loginStaff(user);
     setStaffUser(user);
     setCurrentRole('staff');
-    setCurrentTab('staff_dashboard');
+    if (user.role === 'water_manager') {
+      setCurrentTab('water_dashboard');
+    } else {
+      setCurrentTab('staff_dashboard');
+    }
     refreshData();
   };
 
@@ -172,12 +190,34 @@ export const App: React.FC = () => {
             complaints={complaints}
             announcements={announcements}
             emergencyContacts={emergencyContacts}
+            villageUpdates={villageUpdates}
             onNavigateNew={() => setCurrentTab('new')}
             onNavigateTrack={(id) => {
               setSelectedComplaintId(id);
               setCurrentTab('track');
             }}
             onNavigateAnnouncements={() => setCurrentTab('announcements')}
+            onNavigateVillageUpdates={() => setCurrentTab('village_updates')}
+          />
+        )}
+
+        {/* FULL VILLAGE UPDATES & WATER SCHEDULES PAGE */}
+        {currentTab === 'village_updates' && (
+          <VillageUpdatesPage
+            updates={villageUpdates}
+            village={village}
+            lang={lang}
+            staffUser={staffUser}
+            onBack={() => {
+              if (currentRole === 'staff' && staffUser?.role === 'water_manager') {
+                setCurrentTab('water_dashboard');
+              } else if (currentRole === 'staff') {
+                setCurrentTab('staff_dashboard');
+              } else {
+                setCurrentTab('home');
+              }
+            }}
+            onNavigateWaterManager={() => setCurrentTab('water_dashboard')}
           />
         )}
 
@@ -222,7 +262,7 @@ export const App: React.FC = () => {
           />
         )}
 
-        {/* STAFF SIGN-IN BOUNDARY */}
+        {/* STAFF / WATER MANAGER SIGN-IN BOUNDARY */}
         {currentTab === 'staff_auth' && (
           <StaffAuth
             lang={lang}
@@ -235,7 +275,49 @@ export const App: React.FC = () => {
           />
         )}
 
-        {/* STAFF FLOWS */}
+        {/* WATER MANAGER DESK FLOWS */}
+        {currentRole === 'staff' && staffUser && currentTab === 'water_dashboard' && (
+          <WaterManagerDashboard
+            staffUser={staffUser}
+            village={village}
+            lang={lang}
+            waterSchedules={waterSchedules}
+            onRefresh={refreshData}
+            onCreateNew={() => {
+              setEditingSchedule(null);
+              setCurrentTab('water_form');
+            }}
+            onEditSchedule={(schedule) => {
+              setEditingSchedule(schedule);
+              setCurrentTab('water_form');
+            }}
+            onBack={() => {
+              if (staffUser.role === 'water_manager') {
+                setCurrentRole('resident');
+                setCurrentTab('home');
+              } else {
+                setCurrentTab('staff_dashboard');
+              }
+            }}
+          />
+        )}
+
+        {/* CREATE / EDIT WATER SCHEDULE FORM */}
+        {currentRole === 'staff' && staffUser && currentTab === 'water_form' && (
+          <CreateEditWaterSchedule
+            existingSchedule={editingSchedule}
+            staffUser={staffUser}
+            village={village}
+            lang={lang}
+            onSaveSuccess={() => {
+              refreshData();
+              setCurrentTab('water_dashboard');
+            }}
+            onCancel={() => setCurrentTab('water_dashboard')}
+          />
+        )}
+
+        {/* STAFF GRIEVANCE FLOWS */}
         {currentRole === 'staff' && staffUser && currentTab === 'staff_dashboard' && (
           <StaffDashboard
             staffUser={staffUser}
@@ -244,6 +326,7 @@ export const App: React.FC = () => {
             lang={lang}
             onSelectComplaint={handleSelectComplaintForDetail}
             onLogout={handleStaffLogout}
+            onNavigateWaterDesk={() => setCurrentTab('water_dashboard')}
           />
         )}
 
@@ -278,12 +361,13 @@ export const App: React.FC = () => {
       </main>
 
       {/* Bottom App Navigation for native mobile feel */}
-      {currentTab !== 'staff_auth' && (
+      {currentTab !== 'staff_auth' && currentTab !== 'water_form' && (
         <BottomNav
           currentTab={currentTab}
           onTabChange={handleBottomNavChange}
           lang={lang}
           currentRole={currentRole}
+          staffUser={staffUser}
         />
       )}
 

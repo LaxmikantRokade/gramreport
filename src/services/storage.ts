@@ -6,7 +6,11 @@ import {
   EmergencyContact, 
   StaffUser,
   ComplaintStatus,
-  PriorityLevel
+  PriorityLevel,
+  WaterSchedule,
+  VillageUpdate,
+  WaterScheduleStatus,
+  WaterScheduleChangeAudit
 } from '../types';
 
 export const DEMO_VILLAGES: Village[] = [
@@ -75,6 +79,15 @@ export const DEMO_STAFF_ACCOUNTS: StaffUser[] = [
     roleTitleEn: 'Maintenance & Works Engineer',
     villageId: 'shirur-rural',
     department: 'देखभाल पथक (Maintenance)'
+  },
+  {
+    id: 'staff-04',
+    name: 'गजानन जाधव (Gajanan Jadhav)',
+    role: 'water_manager',
+    roleTitleMr: 'पाणीपुरवठा व्यवस्थापक / ऑपरेटर',
+    roleTitleEn: 'Village Water Supply Manager / Operator',
+    villageId: 'shirur-rural',
+    department: 'पाणीपुरवठा विभाग (Water Supply)'
   }
 ];
 
@@ -416,12 +429,181 @@ const INITIAL_EMERGENCY_CONTACTS: EmergencyContact[] = [
   }
 ];
 
+const INITIAL_WATER_SCHEDULES: WaterSchedule[] = [
+  {
+    id: 'ws-101',
+    villageId: 'shirur-rural',
+    title: 'सकाळचा नियमित पाणीपुरवठा (Morning Supply)',
+    ward: 'वॉर्ड १: बाजारपेठ & वॉर्ड २: गावठाण',
+    date: '2026-11-10',
+    startTime: '06:30',
+    endTime: '08:30',
+    status: 'scheduled',
+    recurrence: 'daily',
+    message: 'पूर्व जलकुंभातून पाणी सोडले जाईल. नागरिकांनी पाणी जपून वापरावे.',
+    pressureLevel: 'normal',
+    isPublished: true,
+    createdAt: '2026-11-09T18:00:00Z',
+    updatedAt: '2026-11-10T06:00:00Z',
+    publishedBy: 'गजानन जाधव (जल व्यवस्थापक)',
+    changeHistory: [
+      {
+        id: 'aud-01',
+        timestamp: '2026-11-09T18:00:00Z',
+        changedBy: 'गजानन जाधव (जल व्यवस्थापक)',
+        action: 'created',
+        summary: 'सकाळचे नियमित पाणीपुरवठा वेळापत्रक प्रसिद्ध केले.'
+      }
+    ]
+  },
+  {
+    id: 'ws-102',
+    villageId: 'shirur-rural',
+    title: 'संध्याकाळचा पाणीपुरवठा - व्हॉल्व्ह दुरुस्तीमुळे विलंब',
+    ward: 'वॉर्ड ४: स्टेशन रोड',
+    date: '2026-11-10',
+    startTime: '17:30',
+    endTime: '19:30',
+    status: 'delayed',
+    recurrence: 'none',
+    reasonForChange: 'स्टेशन रस्त्यावरील मुख्य व्हॉल्व्हची तातडीची गळती दुरुस्ती सुरू आहे.',
+    estimatedRestorationTime: 'आज सायं ०६:४५ पर्यंत (06:45 PM)',
+    message: 'दुरुस्तीचे काम युद्धपातळीवर सुरू असून अंदाजे सायं ०६:४५ पर्यंत पाणीपुरवठा पूर्ववत होईल.',
+    pressureLevel: 'low',
+    isPublished: true,
+    createdAt: '2026-11-10T12:00:00Z',
+    updatedAt: '2026-11-10T14:00:00Z',
+    publishedBy: 'गजानन जाधव (जल व्यवस्थापक)',
+    changeHistory: [
+      {
+        id: 'aud-02',
+        timestamp: '2026-11-10T12:00:00Z',
+        changedBy: 'गजानन जाधव',
+        action: 'created',
+        summary: 'वेळापत्रक निश्चित केले.'
+      },
+      {
+        id: 'aud-03',
+        timestamp: '2026-11-10T14:00:00Z',
+        changedBy: 'गजानन जाधव (जल व्यवस्थापक)',
+        action: 'delayed',
+        summary: 'व्हॉल्व्ह दुरुस्तीमुळे पाणीपुरवठ्यास विलंब (Delayed). पूर्ववत वेळ: सायं ०६:४५.',
+        previousStatus: 'scheduled',
+        newStatus: 'delayed',
+        reason: 'स्टेशन रोड मुख्य व्हॉल्व्ह गळती दुरुस्ती'
+      }
+    ]
+  },
+  {
+    id: 'ws-103',
+    villageId: 'shirur-rural',
+    title: 'उद्याचा नियमित पाणीपुरवठा (Tomorrow Morning Supply)',
+    ward: 'संपूर्ण गाव (Entire Village)',
+    date: '2026-11-11',
+    startTime: '06:00',
+    endTime: '08:00',
+    status: 'scheduled',
+    recurrence: 'daily',
+    message: 'उद्या सकाळी संपूर्ण गावात नियमित पाणी सोडण्यात येईल. पाण्याचा अपव्यय टाळावा.',
+    pressureLevel: 'normal',
+    isPublished: true,
+    createdAt: '2026-11-10T11:00:00Z',
+    updatedAt: '2026-11-10T11:00:00Z',
+    publishedBy: 'गजानन जाधव (जल व्यवस्थापक)',
+    changeHistory: [
+      {
+        id: 'aud-04',
+        timestamp: '2026-11-10T11:00:00Z',
+        changedBy: 'गजानन जाधव',
+        action: 'created',
+        summary: 'उद्याचे पाणीपुरवठा वेळापत्रक प्रकाशित केले.'
+      }
+    ]
+  }
+];
+
+const INITIAL_VILLAGE_UPDATES: VillageUpdate[] = [
+  {
+    id: 'upd-01',
+    villageId: 'shirur-rural',
+    type: 'water_delayed',
+    titleMr: 'वॉर्ड ४: पाणीपुरवठ्यास विलंब (व्हॉल्व्ह दुरुस्ती)',
+    titleHi: 'वार्ड ४: जलापूर्ति में विलंब (वाल्व मरम्मत)',
+    titleEn: 'Ward 4: Water Supply Delayed (Valve Repair)',
+    contentMr: 'स्टेशन रस्त्यावरील मुख्य व्हॉल्व्ह गळती दुरुस्तीमुळे आज संध्याकाळचा पाणीपुरवठा अंदाजे सायं ०६:४५ वाजता सुरू होईल.',
+    contentHi: 'स्टेशन रोड मुख्य वाल्व मरम्मत के कारण आज शाम की जलापूर्ति लगभग शाम ०६:४५ बजे शुरू होगी।',
+    contentEn: 'Due to emergency valve repair on Station Road, evening supply is delayed and expected by 06:45 PM.',
+    ward: 'वॉर्ड ४: स्टेशन रोड',
+    date: '१० नोव्हेंबर २०२६',
+    timeRange: 'सायं ०६:४५ पर्यंत पूर्ववत',
+    statusTextMr: 'विलंब (Delayed)',
+    statusTextHi: 'विलंबित (Delayed)',
+    statusTextEn: 'Delayed',
+    statusTone: 'warning',
+    isUrgent: true,
+    relatedWaterScheduleId: 'ws-102',
+    authorName: 'गजानन जाधव',
+    authorRole: 'पाणीपुरवठा व्यवस्थापक',
+    publishedAt: '2026-11-10T14:00:00Z',
+    isPublished: true
+  },
+  {
+    id: 'upd-02',
+    villageId: 'shirur-rural',
+    type: 'water_supply',
+    titleMr: 'उद्याचे पाणीपुरवठा वेळापत्रक जाहीर',
+    titleHi: 'कल की जलापूर्ति समय सारिणी जारी',
+    titleEn: 'Tomorrow Water Supply Schedule',
+    contentMr: 'उद्या सकाळी ०६:०० ते ०८:०० या वेळेत संपूर्ण गावात नियमित पाणी सोडण्यात येईल. पाण्याचा अपव्यय टाळावा.',
+    contentHi: 'कल सुबह ०६:०० से ०८:०० बजे पूरे गाँव में नियमित जलापूर्ति होगी।',
+    contentEn: 'Regular water supply will be distributed across the entire village tomorrow between 06:00 AM and 08:00 AM.',
+    ward: 'संपूर्ण गाव (Entire Village)',
+    date: '११ नोव्हेंबर २०२६',
+    timeRange: 'सकाळी ०६:०० - ०८:००',
+    statusTextMr: 'नियोजित (Scheduled)',
+    statusTextHi: 'अनुसूचित (Scheduled)',
+    statusTextEn: 'Scheduled',
+    statusTone: 'info',
+    isUrgent: false,
+    relatedWaterScheduleId: 'ws-103',
+    authorName: 'गजानन जाधव',
+    authorRole: 'जल व्यवस्थापक',
+    publishedAt: '2026-11-10T11:00:00Z',
+    isPublished: true
+  },
+  {
+    id: 'upd-03',
+    villageId: 'shirur-rural',
+    type: 'general',
+    titleMr: 'ग्राम स्वच्छता श्रमदान मोहीम',
+    titleHi: 'ग्राम स्वच्छता श्रमदान अभियान',
+    titleEn: 'Village Cleanliness Drive Notice',
+    contentMr: 'रविवार सकाळी ९ वाजता ग्रामपंचायत चौकात सर्व ग्रामस्थांनी श्रमदानासाठी उपस्थित राहावे.',
+    contentHi: 'रविवार सुबह ९ बजे ग्राम पंचायत चौक पर सभी ग्रामवासी श्रमदान हेतु एकत्र हों।',
+    contentEn: 'All villagers are requested to participate in the community cleanliness drive this Sunday at 9 AM.',
+    ward: 'संपूर्ण गाव (Entire Village)',
+    date: '१५ नोव्हेंबर २०२६',
+    timeRange: 'सकाळी ०९:०० वाजता',
+    statusTextMr: 'अधिकृत सूचना',
+    statusTextHi: 'आधिकारिक सूचना',
+    statusTextEn: 'Official Notice',
+    statusTone: 'success',
+    isUrgent: false,
+    authorName: 'सुनीता पाटील',
+    authorRole: 'सरपंच',
+    publishedAt: '2026-11-08T09:00:00Z',
+    isPublished: true
+  }
+];
+
 // Local Storage Keys
 const STORAGE_KEYS = {
   COMPLAINTS: 'gramreport_complaints_v1',
   DRAFTS: 'gramreport_drafts_v1',
   ANNOUNCEMENTS: 'gramreport_announcements_v1',
   EMERGENCY: 'gramreport_emergency_v1',
+  WATER_SCHEDULES: 'gramreport_water_schedules_v1',
+  VILLAGE_UPDATES: 'gramreport_village_updates_v1',
   CURRENT_STAFF: 'gramreport_current_staff_session',
   OFFLINE_QUEUE: 'gramreport_offline_queue_v1',
   CURRENT_VILLAGE: 'gramreport_selected_village',
@@ -442,6 +624,12 @@ class StorageService {
     }
     if (!localStorage.getItem(STORAGE_KEYS.EMERGENCY)) {
       localStorage.setItem(STORAGE_KEYS.EMERGENCY, JSON.stringify(INITIAL_EMERGENCY_CONTACTS));
+    }
+    if (!localStorage.getItem(STORAGE_KEYS.WATER_SCHEDULES)) {
+      localStorage.setItem(STORAGE_KEYS.WATER_SCHEDULES, JSON.stringify(INITIAL_WATER_SCHEDULES));
+    }
+    if (!localStorage.getItem(STORAGE_KEYS.VILLAGE_UPDATES)) {
+      localStorage.setItem(STORAGE_KEYS.VILLAGE_UPDATES, JSON.stringify(INITIAL_VILLAGE_UPDATES));
     }
   }
 
@@ -813,6 +1001,195 @@ class StorageService {
       list.push(contact);
     }
     localStorage.setItem(STORAGE_KEYS.EMERGENCY, JSON.stringify(list));
+  }
+
+  // Water Schedules
+  getWaterSchedules(villageId: string): WaterSchedule[] {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.WATER_SCHEDULES);
+      const list: WaterSchedule[] = data ? JSON.parse(data) : INITIAL_WATER_SCHEDULES;
+      return list.filter(w => w.villageId === villageId || !w.villageId);
+    } catch {
+      return INITIAL_WATER_SCHEDULES;
+    }
+  }
+
+  saveWaterSchedule(schedule: WaterSchedule, staff: StaffUser): WaterSchedule {
+    const data = localStorage.getItem(STORAGE_KEYS.WATER_SCHEDULES);
+    const list: WaterSchedule[] = data ? JSON.parse(data) : INITIAL_WATER_SCHEDULES;
+    const existingIndex = list.findIndex(s => s.id === schedule.id);
+
+    const now = new Date().toISOString();
+    const updatedSchedule: WaterSchedule = { 
+      ...schedule, 
+      updatedAt: now,
+      publishedBy: `${staff.name} (${staff.roleTitleMr})`
+    };
+
+    if (existingIndex >= 0) {
+      list[existingIndex] = updatedSchedule;
+    } else {
+      list.unshift(updatedSchedule);
+    }
+
+    localStorage.setItem(STORAGE_KEYS.WATER_SCHEDULES, JSON.stringify(list));
+
+    // Automatically sync to resident village updates if published
+    if (updatedSchedule.isPublished) {
+      this.syncWaterScheduleToVillageUpdate(updatedSchedule, staff);
+    }
+
+    return updatedSchedule;
+  }
+
+  updateWaterScheduleStatus(
+    scheduleId: string, 
+    newStatus: WaterScheduleStatus, 
+    reason: string | undefined, 
+    estimatedRestorationTime: string | undefined, 
+    staff: StaffUser
+  ): WaterSchedule {
+    const data = localStorage.getItem(STORAGE_KEYS.WATER_SCHEDULES);
+    const list: WaterSchedule[] = data ? JSON.parse(data) : INITIAL_WATER_SCHEDULES;
+    const schedule = list.find(s => s.id === scheduleId);
+    if (!schedule) throw new Error('पाणीपुरवठा वेळापत्रक सापडले नाही');
+
+    const prevStatus = schedule.status;
+    schedule.status = newStatus;
+    schedule.updatedAt = new Date().toISOString();
+    if (reason) schedule.reasonForChange = reason;
+    if (estimatedRestorationTime) schedule.estimatedRestorationTime = estimatedRestorationTime;
+
+    const actionType: WaterScheduleChangeAudit['action'] = newStatus === 'delayed' ? 'delayed' 
+      : newStatus === 'cancelled' ? 'cancelled' 
+      : newStatus === 'live' ? 'status_update'
+      : 'rescheduled';
+
+    const auditEntry: WaterScheduleChangeAudit = {
+      id: `aud-${Date.now()}`,
+      timestamp: new Date().toISOString(),
+      changedBy: `${staff.name} (${staff.roleTitleMr})`,
+      action: actionType,
+      summary: `स्थिती बदल: ${prevStatus} ➔ ${newStatus}${reason ? ` (${reason})` : ''}`,
+      previousStatus: prevStatus,
+      newStatus: newStatus,
+      reason
+    };
+
+    schedule.changeHistory.unshift(auditEntry);
+    localStorage.setItem(STORAGE_KEYS.WATER_SCHEDULES, JSON.stringify(list));
+
+    // Sync to village update
+    this.syncWaterScheduleToVillageUpdate(schedule, staff);
+
+    return schedule;
+  }
+
+  deleteWaterSchedule(scheduleId: string): void {
+    const data = localStorage.getItem(STORAGE_KEYS.WATER_SCHEDULES);
+    const list: WaterSchedule[] = data ? JSON.parse(data) : INITIAL_WATER_SCHEDULES;
+    const filtered = list.filter(s => s.id !== scheduleId);
+    localStorage.setItem(STORAGE_KEYS.WATER_SCHEDULES, JSON.stringify(filtered));
+  }
+
+  // Village Updates
+  getVillageUpdates(villageId: string): VillageUpdate[] {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.VILLAGE_UPDATES);
+      const list: VillageUpdate[] = data ? JSON.parse(data) : INITIAL_VILLAGE_UPDATES;
+      return list
+        .filter(u => u.isPublished && (u.villageId === villageId || !u.villageId))
+        .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+    } catch {
+      return INITIAL_VILLAGE_UPDATES;
+    }
+  }
+
+  getAllVillageUpdatesForAdmin(villageId: string): VillageUpdate[] {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.VILLAGE_UPDATES);
+      const list: VillageUpdate[] = data ? JSON.parse(data) : INITIAL_VILLAGE_UPDATES;
+      return list.filter(u => u.villageId === villageId || !u.villageId);
+    } catch {
+      return INITIAL_VILLAGE_UPDATES;
+    }
+  }
+
+  publishVillageUpdate(update: VillageUpdate, staff: StaffUser): VillageUpdate {
+    const data = localStorage.getItem(STORAGE_KEYS.VILLAGE_UPDATES);
+    const list: VillageUpdate[] = data ? JSON.parse(data) : INITIAL_VILLAGE_UPDATES;
+    const idx = list.findIndex(u => u.id === update.id);
+
+    const now = new Date().toISOString();
+    const finalUpdate: VillageUpdate = {
+      ...update,
+      authorName: staff.name,
+      authorRole: staff.roleTitleMr,
+      publishedAt: now
+    };
+
+    if (idx >= 0) {
+      list[idx] = finalUpdate;
+    } else {
+      list.unshift(finalUpdate);
+    }
+
+    localStorage.setItem(STORAGE_KEYS.VILLAGE_UPDATES, JSON.stringify(list));
+    return finalUpdate;
+  }
+
+  private syncWaterScheduleToVillageUpdate(schedule: WaterSchedule, staff: StaffUser) {
+    const updates = this.getAllVillageUpdatesForAdmin(schedule.villageId);
+    const existingIdx = updates.findIndex(u => u.relatedWaterScheduleId === schedule.id);
+
+    const isDelayed = schedule.status === 'delayed';
+    const isCancelled = schedule.status === 'cancelled';
+
+    const updateType: VillageUpdate['type'] = isDelayed ? 'water_delayed' 
+      : isCancelled ? 'water_cancelled' 
+      : 'water_supply';
+
+    const statusTone: VillageUpdate['statusTone'] = isCancelled ? 'danger' 
+      : isDelayed ? 'warning' 
+      : 'info';
+
+    const statusTextMr = isCancelled ? 'रद्द (Cancelled)'
+      : isDelayed ? 'विलंब (Delayed)'
+      : schedule.status === 'live' ? 'सुरू आहे (Live Supply)'
+      : 'नियोजित (Scheduled)';
+
+    const syncUpdate: VillageUpdate = {
+      id: existingIdx >= 0 ? updates[existingIdx].id : `upd-ws-${schedule.id}`,
+      villageId: schedule.villageId,
+      type: updateType,
+      titleMr: schedule.title,
+      titleHi: schedule.title,
+      titleEn: schedule.title,
+      contentMr: schedule.message + (schedule.reasonForChange ? ` • कारण: ${schedule.reasonForChange}` : '') + (schedule.estimatedRestorationTime ? ` • पूर्ववत वेळ: ${schedule.estimatedRestorationTime}` : ''),
+      contentHi: schedule.message + (schedule.reasonForChange ? ` • कारण: ${schedule.reasonForChange}` : '') + (schedule.estimatedRestorationTime ? ` • बहाली समय: ${schedule.estimatedRestorationTime}` : ''),
+      contentEn: schedule.message + (schedule.reasonForChange ? ` • Reason: ${schedule.reasonForChange}` : '') + (schedule.estimatedRestorationTime ? ` • Est. Resumption: ${schedule.estimatedRestorationTime}` : ''),
+      ward: schedule.ward,
+      date: schedule.date,
+      timeRange: `${schedule.startTime} - ${schedule.endTime}`,
+      statusTextMr,
+      statusTextHi: statusTextMr,
+      statusTextEn: schedule.status.toUpperCase(),
+      statusTone,
+      isUrgent: isDelayed || isCancelled,
+      relatedWaterScheduleId: schedule.id,
+      authorName: staff.name,
+      authorRole: staff.roleTitleMr,
+      publishedAt: new Date().toISOString(),
+      isPublished: schedule.isPublished
+    };
+
+    if (existingIdx >= 0) {
+      updates[existingIdx] = syncUpdate;
+    } else {
+      updates.unshift(syncUpdate);
+    }
+
+    localStorage.setItem(STORAGE_KEYS.VILLAGE_UPDATES, JSON.stringify(updates));
   }
 }
 
