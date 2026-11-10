@@ -97,8 +97,28 @@ export interface Village {
   districtHi: string;
   districtEn: string;
   pincode: string;
+  taluka?: string;
+  state?: string;
+  officeAddressMr?: string;
+  officePhone?: string;
+  sarpanchNameMr?: string;
+  gramSevakNameMr?: string;
   wards: string[];
   departments: string[];
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface VillageAuditLog {
+  id: string;
+  timestamp: string; // ISO
+  actorStaffId: string;
+  actorName: string;
+  villageId: string;
+  villageNameMr: string;
+  action: 'created' | 'updated' | 'deactivated' | 'activated';
+  details: string;
 }
 
 export interface Announcement {

@@ -29,6 +29,7 @@ import { WaterManagerDashboard } from './components/water/WaterManagerDashboard'
 import { CreateEditWaterSchedule } from './components/water/CreateEditWaterSchedule';
 import { StaffManagement } from './components/admin/StaffManagement';
 import { WardManagement } from './components/admin/WardManagement';
+import { VillageManagement } from './components/admin/VillageManagement';
 import { VillageSelectorModal } from './components/shared/VillageSelectorModal';
 import { RoleSwitcherModal } from './components/shared/RoleSwitcherModal';
 import { OfflineNoticeBar } from './components/shared/OfflineNoticeBar';
@@ -38,7 +39,7 @@ export const App: React.FC = () => {
   const [lang, setLang] = useState<Language>(() => {
     return (localStorage.getItem('gramreport_language') as Language) || 'mr';
   });
-  const [village, setVillage] = useState<Village>(DEMO_VILLAGES[0]);
+  const [village, setVillage] = useState<Village>(() => storage.getSelectedVillage());
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [currentRole, setCurrentRole] = useState<'resident' | 'staff'>('resident');
   const [staffUser, setStaffUser] = useState<StaffUser | null>(() => storage.getCurrentStaffSession());
@@ -92,7 +93,8 @@ export const App: React.FC = () => {
       'water_dashboard', 
       'water_form',
       'admin_staff',
-      'admin_wards'
+      'admin_wards',
+      'admin_villages'
     ];
 
     if (staffOnlyTabs.includes(currentTab)) {
@@ -100,8 +102,8 @@ export const App: React.FC = () => {
         // Enforce route guard: redirect to login
         setLoginInitialPath('staff');
         setCurrentTab('login');
-      } else if (['admin_staff', 'admin_wards'].includes(currentTab) && !storage.isAdminStaff(staffUser)) {
-        // Enforce Panchayat Admin route guard: only authorized admins can access staff & ward management
+      } else if (['admin_staff', 'admin_wards', 'admin_villages'].includes(currentTab) && !storage.isAdminStaff(staffUser)) {
+        // Enforce Panchayat Admin route guard: only authorized admins can access staff, ward & village management
         if (staffUser.role === 'water_manager') {
           setCurrentTab('water_dashboard');
         } else {
@@ -442,6 +444,7 @@ export const App: React.FC = () => {
             onNavigateWaterDesk={() => setCurrentTab('water_dashboard')}
             onNavigateStaffManagement={() => setCurrentTab('admin_staff')}
             onNavigateWardManagement={() => setCurrentTab('admin_wards')}
+            onNavigateVillageManagement={() => setCurrentTab('admin_villages')}
           />
         )}
 
@@ -467,6 +470,23 @@ export const App: React.FC = () => {
             onBack={() => {
               refreshData();
               setCurrentTab('staff_dashboard');
+            }}
+          />
+        )}
+
+        {/* PANCHAYAT ADMIN: VILLAGE MANAGEMENT */}
+        {currentRole === 'staff' && staffUser && currentTab === 'admin_villages' && storage.isAdminStaff(staffUser) && (
+          <VillageManagement
+            currentStaff={staffUser}
+            village={village}
+            lang={lang}
+            onBack={() => {
+              refreshData();
+              setCurrentTab('staff_dashboard');
+            }}
+            onVillageUpdated={(updatedVillage) => {
+              setVillage(updatedVillage);
+              refreshData();
             }}
           />
         )}

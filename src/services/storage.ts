@@ -2,6 +2,7 @@ import type {
   Complaint, 
   ComplaintDraft, 
   Village, 
+  VillageAuditLog,
   Announcement, 
   EmergencyContact, 
   StaffUser,
@@ -30,8 +31,17 @@ export const DEMO_VILLAGES: Village[] = [
     districtHi: 'पुणे',
     districtEn: 'Pune',
     pincode: '412210',
+    taluka: 'शिरूर',
+    state: 'महाराष्ट्र',
+    officeAddressMr: 'ग्रामपंचायत कार्यालय, मुख्य बाजारपेठ, गावकूडी',
+    officePhone: '०२१३८-२२२००१',
+    sarpanchNameMr: 'सुनीता पाटील',
+    gramSevakNameMr: 'रमेश शिंदे',
     wards: ['वॉर्ड १: बाजारपेठ', 'वॉर्ड २: गावठाण', 'वॉर्ड ३: मारुती गल्ली', 'वॉर्ड ४: स्टेशन रोड', 'वॉर्ड ५: शेतवस्ती'],
-    departments: ['देखभाल पथक (Maintenance)', 'पाणीपुरवठा विभाग (Water)', 'विद्युत विभाग (Electrical)', 'आरोग्य व स्वच्छता (Sanitation)', 'प्रशासकीय कक्ष (Admin)']
+    departments: ['देखभाल पथक (Maintenance)', 'पाणीपुरवठा विभाग (Water)', 'विद्युत विभाग (Electrical)', 'आरोग्य व स्वच्छता (Sanitation)', 'प्रशासकीय कक्ष (Admin)'],
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z'
   },
   {
     id: 'ralegan-siddhi',
@@ -42,8 +52,17 @@ export const DEMO_VILLAGES: Village[] = [
     districtHi: 'अहमदनगर',
     districtEn: 'Ahmednagar',
     pincode: '414302',
+    taluka: 'पारनेर',
+    state: 'महाराष्ट्र',
+    officeAddressMr: 'ग्राम सचिवालय, राळेगण सिद्धी',
+    officePhone: '०२४८८-२४०२२२',
+    sarpanchNameMr: 'अण्णा हजारे / ग्रामसमिती',
+    gramSevakNameMr: 'संजय कांबळे',
     wards: ['वॉर्ड १: मुख्य गावठाण', 'वॉर्ड २: जलसंधारण क्षेत्र', 'वॉर्ड ३: आदर्श वस्ती'],
-    departments: ['जलसंधारण विभाग', 'ग्राम विकास पथक', 'सौर ऊर्जा विभाग']
+    departments: ['जलसंधारण विभाग', 'ग्राम विकास पथक', 'सौर ऊर्जा विभाग'],
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z'
   },
   {
     id: 'hiware-bazar',
@@ -54,8 +73,17 @@ export const DEMO_VILLAGES: Village[] = [
     districtHi: 'अहमदनगर',
     districtEn: 'Ahmednagar',
     pincode: '414103',
+    taluka: 'पारनेर',
+    state: 'महाराष्ट्र',
+    officeAddressMr: 'ग्रामपंचायत संकुल, हिवरे बाजार',
+    officePhone: '०२४८८-२२५१११',
+    sarpanchNameMr: 'पोपटराव पवार',
+    gramSevakNameMr: 'प्रकाश शिंदे',
     wards: ['वॉर्ड १: पूर्व प्रभाग', 'वॉर्ड २: पश्चिम प्रभाग'],
-    departments: ['जल व्यवस्थापन', 'पर्यावरण व स्वच्छता']
+    departments: ['जल व्यवस्थापन', 'पर्यावरण व स्वच्छता'],
+    isActive: true,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z'
   }
 ];
 
@@ -706,7 +734,9 @@ const STORAGE_KEYS = {
   CURRENT_LANG: 'gramreport_language',
   WARDS: 'gramreport_wards_v1',
   STAFF_AUDIT: 'gramreport_staff_audit_v1',
-  WARD_AUDIT: 'gramreport_ward_audit_v1'
+  WARD_AUDIT: 'gramreport_ward_audit_v1',
+  VILLAGES: 'gramreport_villages_v1',
+  VILLAGE_AUDIT: 'gramreport_village_audit_v1'
 };
 
 class StorageService {
@@ -716,6 +746,9 @@ class StorageService {
 
   private init() {
     if (typeof localStorage === 'undefined') return;
+    if (!localStorage.getItem(STORAGE_KEYS.VILLAGES)) {
+      localStorage.setItem(STORAGE_KEYS.VILLAGES, JSON.stringify(DEMO_VILLAGES));
+    }
     if (!localStorage.getItem(STORAGE_KEYS.COMPLAINTS)) {
       localStorage.setItem(STORAGE_KEYS.COMPLAINTS, JSON.stringify(INITIAL_COMPLAINTS));
     }
@@ -1209,6 +1242,270 @@ class StorageService {
         ...entry
       });
       localStorage.setItem(STORAGE_KEYS.STAFF_AUDIT, JSON.stringify(logs.slice(0, 100)));
+    } catch {
+      // Safe fallback
+    }
+  }
+
+  // ==========================================
+  // VILLAGE / GRAM PANCHAYAT MANAGEMENT (ADMIN)
+  // ==========================================
+
+  getVillages(includeInactive = false): Village[] {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.VILLAGES);
+      const list: Village[] = data ? JSON.parse(data) : DEMO_VILLAGES;
+      if (includeInactive) return list;
+      return list.filter(v => v.isActive !== false);
+    } catch {
+      return includeInactive ? DEMO_VILLAGES : DEMO_VILLAGES.filter(v => v.isActive !== false);
+    }
+  }
+
+  getVillageById(villageId: string): Village | null {
+    const list = this.getVillages(true);
+    return list.find(v => v.id === villageId) || null;
+  }
+
+  getSelectedVillage(): Village {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.CURRENT_VILLAGE);
+      if (data) {
+        const parsed = JSON.parse(data);
+        const latest = this.getVillageById(parsed.id);
+        return latest || parsed;
+      }
+    } catch {
+      // Safe fallback
+    }
+    const villages = this.getVillages(false);
+    return villages[0] || DEMO_VILLAGES[0];
+  }
+
+  setSelectedVillage(village: Village): void {
+    localStorage.setItem(STORAGE_KEYS.CURRENT_VILLAGE, JSON.stringify(village));
+  }
+
+  getVillageUsage(villageId: string): { residentCount: number; complaintCount: number; wardCount: number; scheduleCount: number } {
+    const residents = this.getResidentAccounts().filter(r => r.villageId === villageId).length;
+    const complaints = this.getAllComplaints().filter(c => c.villageId === villageId).length;
+    const wards = this.getWards(villageId, true).length;
+    const schedules = this.getWaterSchedules(villageId).length;
+    return { residentCount: residents, complaintCount: complaints, wardCount: wards, scheduleCount: schedules };
+  }
+
+  addVillage(
+    adminStaff: StaffUser,
+    data: {
+      nameMr: string;
+      nameHi: string;
+      nameEn: string;
+      districtMr: string;
+      districtHi?: string;
+      districtEn?: string;
+      pincode: string;
+      taluka?: string;
+      state?: string;
+      officeAddressMr?: string;
+      officePhone?: string;
+      sarpanchNameMr?: string;
+      gramSevakNameMr?: string;
+    }
+  ): { village?: Village; error?: string } {
+    if (!this.isAdminStaff(adminStaff)) {
+      return { error: 'केवळ अधिकृत पंचायत ॲडमिन नवीन गाव जोडू शकतात.' };
+    }
+
+    const cleanPin = data.pincode.replace(/\D/g, '');
+    if (cleanPin.length !== 6) {
+      return { error: 'कृपया ६ अंकी वैध पिनकोड प्रविष्ट करा.' };
+    }
+
+    const villages = this.getVillages(true);
+
+    // Duplicate check: check if village with same Marathi or English name in same district exists
+    const duplicate = villages.find(
+      v => (v.nameMr.trim().toLowerCase() === data.nameMr.trim().toLowerCase() ||
+            v.nameEn.trim().toLowerCase() === data.nameEn.trim().toLowerCase()) &&
+           v.districtMr.trim().toLowerCase() === data.districtMr.trim().toLowerCase()
+    );
+
+    if (duplicate) {
+      return { error: `या जिल्ह्यात '${data.nameMr}' नावाने गाव आधीच अस्तित्वात आहे.` };
+    }
+
+    // Stable immutable ID
+    const slug = data.nameEn.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').slice(0, 20);
+    const newId = `vil-${slug || 'village'}-${Date.now().toString().slice(-4)}`;
+
+    const newVillage: Village = {
+      id: newId,
+      nameMr: data.nameMr.trim(),
+      nameHi: data.nameHi.trim() || data.nameMr.trim(),
+      nameEn: data.nameEn.trim(),
+      districtMr: data.districtMr.trim(),
+      districtHi: data.districtHi?.trim() || data.districtMr.trim(),
+      districtEn: data.districtEn?.trim() || data.districtMr.trim(),
+      pincode: cleanPin,
+      taluka: data.taluka?.trim() || 'ग्रामीण',
+      state: data.state?.trim() || 'महाराष्ट्र',
+      officeAddressMr: data.officeAddressMr?.trim(),
+      officePhone: data.officePhone?.trim(),
+      sarpanchNameMr: data.sarpanchNameMr?.trim(),
+      gramSevakNameMr: data.gramSevakNameMr?.trim(),
+      wards: [],
+      departments: ['देखभाल पथक (Maintenance)', 'पाणीपुरवठा विभाग (Water)', 'विद्युत विभाग (Electrical)', 'आरोग्य व स्वच्छता (Sanitation)', 'प्रशासकीय कक्ष (Admin)'],
+      isActive: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+
+    villages.push(newVillage);
+    localStorage.setItem(STORAGE_KEYS.VILLAGES, JSON.stringify(villages));
+
+    this.logVillageAudit({
+      actorStaffId: adminStaff.staffId || adminStaff.id,
+      actorName: adminStaff.name || (adminStaff as any).nameMr || (adminStaff as any).nameEn || 'प्रशासक',
+      villageId: newVillage.id,
+      villageNameMr: newVillage.nameMr,
+      action: 'created',
+      details: `नवीन गाव नोंदवले: ${newVillage.nameMr} (${newVillage.nameEn}), जिल्हा: ${newVillage.districtMr}, पिन: ${newVillage.pincode}`
+    });
+
+    return { village: newVillage };
+  }
+
+  updateVillage(
+    adminStaff: StaffUser,
+    villageId: string,
+    updates: {
+      nameMr: string;
+      nameHi: string;
+      nameEn: string;
+      districtMr: string;
+      districtHi?: string;
+      districtEn?: string;
+      pincode: string;
+      taluka?: string;
+      officeAddressMr?: string;
+      officePhone?: string;
+      sarpanchNameMr?: string;
+      gramSevakNameMr?: string;
+    }
+  ): { village?: Village; error?: string } {
+    if (!this.isAdminStaff(adminStaff)) {
+      return { error: 'केवळ अधिकृत पंचायत ॲडमिन गाव माहिती बदलू शकतात.' };
+    }
+
+    const cleanPin = updates.pincode.replace(/\D/g, '');
+    if (cleanPin.length !== 6) {
+      return { error: 'कृपया ६ अंकी वैध पिनकोड प्रविष्ट करा.' };
+    }
+
+    const villages = this.getVillages(true);
+    const index = villages.findIndex(v => v.id === villageId);
+    if (index === -1) {
+      return { error: 'गाव आढळले नाही.' };
+    }
+
+    const current = villages[index];
+    const oldName = current.nameMr;
+
+    // Preserve immutable ID! Only update display names and contact metadata
+    current.nameMr = updates.nameMr.trim();
+    current.nameHi = updates.nameHi.trim() || updates.nameMr.trim();
+    current.nameEn = updates.nameEn.trim();
+    current.districtMr = updates.districtMr.trim();
+    current.districtHi = updates.districtHi?.trim() || updates.districtMr.trim();
+    current.districtEn = updates.districtEn?.trim() || updates.districtMr.trim();
+    current.pincode = cleanPin;
+    if (updates.taluka) current.taluka = updates.taluka.trim();
+    if (updates.officeAddressMr) current.officeAddressMr = updates.officeAddressMr.trim();
+    if (updates.officePhone) current.officePhone = updates.officePhone.trim();
+    if (updates.sarpanchNameMr) current.sarpanchNameMr = updates.sarpanchNameMr.trim();
+    if (updates.gramSevakNameMr) current.gramSevakNameMr = updates.gramSevakNameMr.trim();
+    current.updatedAt = new Date().toISOString();
+
+    villages[index] = current;
+    localStorage.setItem(STORAGE_KEYS.VILLAGES, JSON.stringify(villages));
+
+    // Update currently selected village if matched
+    const selected = this.getSelectedVillage();
+    if (selected.id === villageId) {
+      this.setSelectedVillage(current);
+    }
+
+    this.logVillageAudit({
+      actorStaffId: adminStaff.staffId || adminStaff.id,
+      actorName: adminStaff.name || (adminStaff as any).nameMr || (adminStaff as any).nameEn || 'प्रशासक',
+      villageId: current.id,
+      villageNameMr: current.nameMr,
+      action: 'updated',
+      details: `गाव माहिती बदलली: ${oldName} → ${current.nameMr} (सर्व तक्रारी, प्रभाग व नागरिकांचे मूळ संबंध अखंड आहेत)`
+    });
+
+    return { village: current };
+  }
+
+  setVillageStatus(
+    adminStaff: StaffUser,
+    villageId: string,
+    isActive: boolean
+  ): { village?: Village; error?: string; usageStats?: { residentCount: number; complaintCount: number; wardCount: number; scheduleCount: number } } {
+    if (!this.isAdminStaff(adminStaff)) {
+      return { error: 'केवळ अधिकृत पंचायत ॲडमिन गाव स्थिती बदलू शकतात.' };
+    }
+
+    const villages = this.getVillages(true);
+    const index = villages.findIndex(v => v.id === villageId);
+    if (index === -1) {
+      return { error: 'गाव आढळले नाही.' };
+    }
+
+    const current = villages[index];
+    const usageStats = this.getVillageUsage(villageId);
+
+    current.isActive = isActive;
+    current.updatedAt = new Date().toISOString();
+    villages[index] = current;
+    localStorage.setItem(STORAGE_KEYS.VILLAGES, JSON.stringify(villages));
+
+    this.logVillageAudit({
+      actorStaffId: adminStaff.staffId || adminStaff.id,
+      actorName: adminStaff.name || (adminStaff as any).nameMr || (adminStaff as any).nameEn || 'प्रशासक',
+      villageId: current.id,
+      villageNameMr: current.nameMr,
+      action: isActive ? 'activated' : 'deactivated',
+      details: isActive
+        ? `गाव पुन्हा सक्रिय केले (${current.nameMr})`
+        : `गाव निष्क्रिय केले (${current.nameMr}) - संदर्भ: ${usageStats.residentCount} नागरिक, ${usageStats.complaintCount} तक्रारी, ${usageStats.wardCount} प्रभाग (सर्व डेटा सुरक्षित)`
+    });
+
+    return { village: current, usageStats };
+  }
+
+  getVillageAuditLogs(villageId?: string): VillageAuditLog[] {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.VILLAGE_AUDIT);
+      const logs: VillageAuditLog[] = data ? JSON.parse(data) : [];
+      if (villageId) {
+        return logs.filter(l => l.villageId === villageId).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+      }
+      return logs.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    } catch {
+      return [];
+    }
+  }
+
+  private logVillageAudit(entry: Omit<VillageAuditLog, 'id' | 'timestamp'>) {
+    try {
+      const logs = this.getVillageAuditLogs();
+      logs.unshift({
+        id: `aud-vil-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toISOString(),
+        ...entry
+      });
+      localStorage.setItem(STORAGE_KEYS.VILLAGE_AUDIT, JSON.stringify(logs.slice(0, 100)));
     } catch {
       // Safe fallback
     }

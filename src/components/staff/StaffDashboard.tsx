@@ -29,6 +29,7 @@ interface StaffDashboardProps {
   onNavigateWaterDesk?: () => void;
   onNavigateStaffManagement?: () => void;
   onNavigateWardManagement?: () => void;
+  onNavigateVillageManagement?: () => void;
 }
 
 export const StaffDashboard: React.FC<StaffDashboardProps> = ({
@@ -40,7 +41,8 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   onLogout,
   onNavigateWaterDesk,
   onNavigateStaffManagement,
-  onNavigateWardManagement
+  onNavigateWardManagement,
+  onNavigateVillageManagement
 }) => {
   const t = translations[lang];
 
@@ -215,26 +217,26 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {onNavigateStaffManagement && (
               <button
                 onClick={onNavigateStaffManagement}
                 className="p-3 rounded-xl bg-white border border-slate-200 hover:border-[#1E834B] hover:shadow-sm text-left flex items-center justify-between group cursor-pointer transition-all"
               >
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-lg bg-emerald-100 text-[#0F3822] flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                  <div className="w-9 h-9 rounded-lg bg-emerald-100 text-[#0F3822] flex items-center justify-center font-bold group-hover:scale-105 transition-transform shrink-0">
                     <Users className="w-4 h-4" />
                   </div>
-                  <div>
-                    <h4 className="text-xs font-black text-slate-900 group-hover:text-[#1E834B]">
+                  <div className="min-w-0">
+                    <h4 className="text-xs font-black text-slate-900 group-hover:text-[#1E834B] truncate">
                       {t.staffManagementNav}
                     </h4>
-                    <p className="text-[10px] text-slate-500 mt-0.5">
-                      {lang === 'mr' ? 'कर्मचारी खाती, भूमिका व पासकोड' : 'Accounts, roles & passcodes'}
+                    <p className="text-[10px] text-slate-500 mt-0.5 truncate">
+                      {lang === 'mr' ? 'कर्मचारी खाती व भूमिका' : 'Accounts & roles'}
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 group-hover:text-[#1E834B] transition-all" />
+                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 group-hover:text-[#1E834B] transition-all shrink-0 ml-1" />
               </button>
             )}
 
@@ -244,19 +246,41 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
                 className="p-3 rounded-xl bg-white border border-slate-200 hover:border-[#1E834B] hover:shadow-sm text-left flex items-center justify-between group cursor-pointer transition-all"
               >
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-900 flex items-center justify-center font-bold group-hover:scale-105 transition-transform">
+                  <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-900 flex items-center justify-center font-bold group-hover:scale-105 transition-transform shrink-0">
                     <MapPin className="w-4 h-4" />
                   </div>
-                  <div>
-                    <h4 className="text-xs font-black text-slate-900 group-hover:text-[#1E834B]">
+                  <div className="min-w-0">
+                    <h4 className="text-xs font-black text-slate-900 group-hover:text-[#1E834B] truncate">
                       {t.wardManagementNav}
                     </h4>
-                    <p className="text-[10px] text-slate-500 mt-0.5">
-                      {lang === 'mr' ? 'प्रभाग यादी व सक्रिय स्थिती' : 'Wards, areas & active status'}
+                    <p className="text-[10px] text-slate-500 mt-0.5 truncate">
+                      {lang === 'mr' ? 'प्रभाग यादी व स्थिती' : 'Wards & areas'}
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 group-hover:text-[#1E834B] transition-all" />
+                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 group-hover:text-[#1E834B] transition-all shrink-0 ml-1" />
+              </button>
+            )}
+
+            {onNavigateVillageManagement && (
+              <button
+                onClick={onNavigateVillageManagement}
+                className="p-3 rounded-xl bg-white border border-slate-200 hover:border-[#1E834B] hover:shadow-sm text-left flex items-center justify-between group cursor-pointer transition-all"
+              >
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-lg bg-teal-100 text-teal-900 flex items-center justify-center font-bold group-hover:scale-105 transition-transform shrink-0">
+                    <Building2 className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-xs font-black text-slate-900 group-hover:text-[#1E834B] truncate">
+                      {t.manageVillagesNav || 'गाव व्यवस्थापन'}
+                    </h4>
+                    <p className="text-[10px] text-slate-500 mt-0.5 truncate">
+                      {lang === 'mr' ? 'ग्रामपंचायत माहिती व तपशील' : 'Villages & details'}
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 group-hover:text-[#1E834B] transition-all shrink-0 ml-1" />
               </button>
             )}
           </div>

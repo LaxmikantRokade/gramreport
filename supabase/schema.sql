@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS public.villages (
     office_phone VARCHAR(50) DEFAULT '०२१३८-२२२००१',
     sarpanch_name_mr VARCHAR(255) DEFAULT 'सुनीता पाटील',
     gram_sevak_name_mr VARCHAR(255) DEFAULT 'रमेश शिंदे',
+    is_active BOOLEAN DEFAULT TRUE,
     created_at TIMESTAMPTZ DEFAULT NOW(),
     updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -265,6 +266,24 @@ CREATE TABLE IF NOT EXISTS public.village_updates (
 );
 
 -- -------------------------------------------------------------------------
+-- 7B. VILLAGE AUDIT LOGS
+-- -------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.village_audit_logs (
+    id VARCHAR(64) PRIMARY KEY,
+    timestamp TIMESTAMPTZ DEFAULT NOW(),
+    actor_staff_id VARCHAR(64) NOT NULL,
+    actor_name VARCHAR(255) NOT NULL,
+    village_id VARCHAR(100) NOT NULL REFERENCES public.villages(id) ON DELETE RESTRICT,
+    village_name_mr VARCHAR(255) NOT NULL,
+    action VARCHAR(50) NOT NULL CHECK (action IN ('create', 'update', 'activate', 'deactivate')),
+    details TEXT NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_village_audit_village ON public.village_audit_logs(village_id);
+CREATE INDEX IF NOT EXISTS idx_village_audit_timestamp ON public.village_audit_logs(timestamp DESC);
+
+-- -------------------------------------------------------------------------
 -- 8. COMPLAINT ATTACHMENTS & PRIVATE STORAGE BUCKET
 -- -------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS public.complaint_attachments (
@@ -347,6 +366,7 @@ ALTER TABLE public.residents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.staff_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.staff_audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.ward_audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.village_audit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.complaints ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.complaint_status_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.complaint_public_updates ENABLE ROW LEVEL SECURITY;
@@ -359,6 +379,18 @@ ALTER TABLE public.complaint_attachments ENABLE ROW LEVEL SECURITY;
 -- 1. Villages & Wards
 CREATE POLICY "Villages are readable by everyone"
     ON public.villages FOR SELECT USING (true);
+
+CREATE POLICY "Only Panchayat Admins can insert villages"
+    ON public.villages FOR INSERT WITH CHECK (public.is_panchayat_admin(id) OR public.is_panchayat_admin('shirur-rural'));
+
+CREATE POLICY "Only Panchayat Admins can update villages"
+    ON public.villages FOR UPDATE USING (public.is_panchayat_admin(id) OR public.is_panchayat_admin('shirur-rural')) WITH CHECK (public.is_panchayat_admin(id) OR public.is_panchayat_admin('shirur-rural'));
+
+CREATE POLICY "Panchayat Admins can read village audit logs"
+    ON public.village_audit_logs FOR SELECT USING (public.is_panchayat_admin(village_id) OR public.is_panchayat_admin('shirur-rural'));
+
+CREATE POLICY "Panchayat Admins can write village audit logs"
+    ON public.village_audit_logs FOR INSERT WITH CHECK (public.is_panchayat_admin(village_id) OR public.is_panchayat_admin('shirur-rural'));
 
 CREATE POLICY "Active wards are readable by everyone"
     ON public.wards FOR SELECT USING (is_active = TRUE OR auth.role() = 'authenticated');
