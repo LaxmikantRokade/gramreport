@@ -4,6 +4,7 @@ import {
   Village, 
   Complaint, 
   StaffUser, 
+  ResidentAccount,
   Announcement, 
   EmergencyContact,
   VillageUpdate,
@@ -18,6 +19,8 @@ import { ComplaintConfirmation } from './components/resident/ComplaintConfirmati
 import { TrackComplaint } from './components/resident/TrackComplaint';
 import { AnnouncementsView } from './components/resident/AnnouncementsView';
 import { VillageUpdatesPage } from './components/resident/VillageUpdatesPage';
+import { ResidentProfile } from './components/resident/ResidentProfile';
+import { LoginPortal } from './components/auth/LoginPortal';
 import { StaffAuth } from './components/staff/StaffAuth';
 import { StaffDashboard } from './components/staff/StaffDashboard';
 import { StaffComplaintDetail } from './components/staff/StaffComplaintDetail';
@@ -37,10 +40,12 @@ export const App: React.FC = () => {
   const [isOnline, setIsOnline] = useState<boolean>(true);
   const [currentRole, setCurrentRole] = useState<'resident' | 'staff'>('resident');
   const [staffUser, setStaffUser] = useState<StaffUser | null>(() => storage.getCurrentStaffSession());
+  const [currentResident, setCurrentResident] = useState<ResidentAccount | null>(() => storage.getCurrentResident());
 
   // Navigation State
-  // Tabs: 'home' | 'new' | 'track' | 'announcements' | 'confirmation' | 'staff_auth' | 'staff_dashboard' | 'staff_detail' | 'staff_announcements' | 'village_updates' | 'water_dashboard' | 'water_form'
+  // Tabs: 'home' | 'new' | 'track' | 'announcements' | 'confirmation' | 'login' | 'profile' | 'staff_dashboard' | 'staff_detail' | 'staff_announcements' | 'village_updates' | 'water_dashboard' | 'water_form'
   const [currentTab, setCurrentTab] = useState<string>('home');
+  const [loginInitialPath, setLoginInitialPath] = useState<'resident' | 'staff'>('resident');
   const [selectedComplaintId, setSelectedComplaintId] = useState<string | undefined>(undefined);
   const [selectedComplaintForDetail, setSelectedComplaintForDetail] = useState<Complaint | null>(null);
   const [lastSubmittedComplaint, setLastSubmittedComplaint] = useState<{ complaint: Complaint; isOffline: boolean } | null>(null);
@@ -63,7 +68,7 @@ export const App: React.FC = () => {
     if (currentRole === 'staff') {
       setComplaints(storage.getAllComplaints());
     } else {
-      setComplaints(storage.getResidentComplaints());
+      setComplaints(storage.getResidentComplaints(currentResident?.authUid));
     }
     setAnnouncements(storage.getAnnouncements(village.id));
     setEmergencyContacts(storage.getEmergencyContacts(village.id));
@@ -74,7 +79,22 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     refreshData();
-  }, [village, currentRole]);
+  }, [village, currentRole, currentResident]);
+
+  // Route Guard check: Prevent unauthorized access to staff routes
+  useEffect(() => {
+    const staffOnlyTabs = ['staff_dashboard', 'staff_detail', 'staff_announcements', 'water_dashboard', 'water_form'];
+    if (staffOnlyTabs.includes(currentTab)) {
+      if (currentRole !== 'staff' || !staffUser) {
+        // Enforce route guard: redirect to login
+        setLoginInitialPath('staff');
+        setCurrentTab('login');
+      } else if (staffUser.role === 'water_manager' && ['staff_dashboard', 'staff_detail', 'staff_announcements'].includes(currentTab)) {
+        // Enforce Water Manager role guard: redirect to water dashboard
+        setCurrentTab('water_dashboard');
+      }
+    }
+  }, [currentTab, currentRole, staffUser]);
 
   // Persist language
   const handleLanguageChange = (newLang: Language) => {
@@ -103,8 +123,30 @@ export const App: React.FC = () => {
         setCurrentTab('staff_dashboard');
       }
     } else {
-      setCurrentTab('staff_auth');
+      setLoginInitialPath('staff');
+      setCurrentTab('login');
     }
+  };
+
+  // Resident Login handler
+  const handleResidentLogin = (account: ResidentAccount) => {
+    storage.loginResidentSession(account);
+    setCurrentResident(account);
+    setCurrentRole('resident');
+    setCurrentTab('home');
+    if (account.preferredLanguage && account.preferredLanguage !== lang) {
+      handleLanguageChange(account.preferredLanguage);
+    }
+    refreshData();
+  };
+
+  // Resident Logout handler
+  const handleResidentLogout = () => {
+    storage.logoutResident();
+    setCurrentResident(null);
+    setCurrentRole('resident');
+    setCurrentTab('home');
+    refreshData();
   };
 
   // Staff login success
@@ -149,6 +191,13 @@ export const App: React.FC = () => {
       setCurrentTab('home');
       return;
     }
+    if (tabId === 'profile') {
+      if (!currentResident) {
+        setLoginInitialPath('resident');
+        setCurrentTab('login');
+        return;
+      }
+    }
     if (tabId === 'track') {
       setSelectedComplaintId(undefined);
     }
@@ -164,8 +213,14 @@ export const App: React.FC = () => {
         currentVillage={village}
         onOpenVillageModal={() => setIsVillageModalOpen(true)}
         staffUser={staffUser}
+        currentResident={currentResident}
         currentRole={currentRole}
         onToggleRole={handleToggleRoleClick}
+        onOpenProfile={() => setCurrentTab('profile')}
+        onOpenLogin={() => {
+          setLoginInitialPath('resident');
+          setCurrentTab('login');
+        }}
         isOnline={isOnline}
         onToggleOnline={() => setIsOnline(!isOnline)}
       />
@@ -262,13 +317,53 @@ export const App: React.FC = () => {
           />
         )}
 
+        {/* RESIDENT PROFILE / ACCOUNT PAGE */}
+        {currentRole === 'resident' && currentTab === 'profile' && currentResident && (
+          <ResidentProfile
+            resident={currentResident}
+            village={village}
+            lang={lang}
+            onLanguageChange={handleLanguageChange}
+            complaints={complaints}
+            onBack={() => setCurrentTab('home')}
+            onLogout={handleResidentLogout}
+            onUpdateResident={(updated) => {
+              setCurrentResident(updated);
+              refreshData();
+            }}
+            onNavigateTrack={(id) => {
+              setSelectedComplaintId(id);
+              setCurrentTab('track');
+            }}
+          />
+        )}
+
+        {/* UNIFIED LOGIN PORTAL (RESIDENT & STAFF) */}
+        {currentTab === 'login' && (
+          <LoginPortal
+            lang={lang}
+            onLanguageChange={handleLanguageChange}
+            village={village}
+            initialPath={loginInitialPath}
+            onResidentLoginSuccess={handleResidentLogin}
+            onStaffLoginSuccess={handleStaffLogin}
+            onContinueAsGuest={() => {
+              setCurrentRole('resident');
+              setCurrentTab('home');
+            }}
+          />
+        )}
+
         {/* STAFF / WATER MANAGER SIGN-IN BOUNDARY */}
         {currentTab === 'staff_auth' && (
-          <StaffAuth
+          <LoginPortal
             lang={lang}
+            onLanguageChange={handleLanguageChange}
             village={village}
-            onLogin={handleStaffLogin}
-            onCancel={() => {
+            initialPath="staff"
+            onResidentLoginSuccess={handleResidentLogin}
+            onStaffLoginSuccess={handleStaffLogin}
+            onContinueAsGuest={() => {
               setCurrentRole('resident');
               setCurrentTab('home');
             }}
@@ -361,7 +456,7 @@ export const App: React.FC = () => {
       </main>
 
       {/* Bottom App Navigation for native mobile feel */}
-      {currentTab !== 'staff_auth' && currentTab !== 'water_form' && (
+      {currentTab !== 'login' && currentTab !== 'staff_auth' && currentTab !== 'water_form' && (
         <BottomNav
           currentTab={currentTab}
           onTabChange={handleBottomNavChange}

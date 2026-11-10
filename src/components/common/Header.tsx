@@ -1,7 +1,7 @@
 import React from 'react';
-import { Language, Village, StaffUser } from '../../types';
+import { Language, Village, StaffUser, ResidentAccount } from '../../types';
 import { translations } from '../../i18n/translations';
-import { Globe, Shield, MapPin, WifiOff, Users, UserCheck } from 'lucide-react';
+import { Globe, Shield, MapPin, WifiOff, Users, UserCheck, User, LogIn } from 'lucide-react';
 
 interface HeaderProps {
   currentLang: Language;
@@ -9,8 +9,11 @@ interface HeaderProps {
   currentVillage: Village;
   onOpenVillageModal: () => void;
   staffUser: StaffUser | null;
+  currentResident?: ResidentAccount | null;
   currentRole: 'resident' | 'staff';
   onToggleRole: () => void;
+  onOpenProfile?: () => void;
+  onOpenLogin?: () => void;
   isOnline: boolean;
   onToggleOnline: () => void;
 }
@@ -21,8 +24,11 @@ export const Header: React.FC<HeaderProps> = ({
   currentVillage,
   onOpenVillageModal,
   staffUser,
+  currentResident,
   currentRole,
   onToggleRole,
+  onOpenProfile,
+  onOpenLogin,
   isOnline,
   onToggleOnline
 }) => {
@@ -94,8 +100,36 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Right Actions: Language & Role boundary switch */}
+        {/* Right Actions: Language & Auth/Profile pills */}
         <div className="flex items-center gap-1.5">
+          {/* Resident Profile / Login Pill */}
+          {currentRole === 'resident' && (
+            currentResident ? (
+              <button
+                type="button"
+                onClick={onOpenProfile}
+                title="Resident Profile"
+                className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[#165634] hover:bg-[#1c6c41] text-emerald-100 border border-emerald-700/60 text-xs font-semibold cursor-pointer transition-all"
+              >
+                <div className="w-5 h-5 rounded-full bg-emerald-300 text-[#0F3822] flex items-center justify-center font-bold text-[10px]">
+                  {currentResident.name.slice(0, 1).toUpperCase()}
+                </div>
+                <span className="hidden sm:inline font-mono text-[11px] text-amber-200">
+                  {currentResident.residentId}
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenLogin}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-all shadow-xs"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>लॉगिन</span>
+              </button>
+            )
+          )}
+
           {/* Language Selector Dropdown */}
           <div className="relative flex items-center bg-[#165634] rounded-lg p-0.5 border border-emerald-800">
             <Globe className="w-3.5 h-3.5 ml-1.5 text-emerald-300" />
@@ -111,7 +145,7 @@ export const Header: React.FC<HeaderProps> = ({
             </select>
           </div>
 
-          {/* Role Boundary Switcher */}
+          {/* Role Boundary Switcher / Staff Button */}
           <button
             onClick={onToggleRole}
             className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all border ${

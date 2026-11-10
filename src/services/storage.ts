@@ -5,6 +5,7 @@ import type {
   Announcement, 
   EmergencyContact, 
   StaffUser,
+  ResidentAccount,
   ComplaintStatus,
   PriorityLevel,
   WaterSchedule,
@@ -55,39 +56,62 @@ export const DEMO_VILLAGES: Village[] = [
 export const DEMO_STAFF_ACCOUNTS: StaffUser[] = [
   {
     id: 'staff-01',
+    staffId: 'GP-S-00010',
+    authUid: 'staff-auth-01',
     name: 'रमेश शिंदे (Ramesh Shinde)',
-    role: 'gram_sevak',
+    role: 'panchayat_admin',
     roleTitleMr: 'ग्रामसेवक / पंचायत अधिकारी',
-    roleTitleEn: 'Gram Sevak / Panchayat Secretary',
+    roleTitleEn: 'Gram Sevak / Panchayat Admin',
     villageId: 'shirur-rural',
     department: 'प्रशासकीय कक्ष (Admin)'
   },
   {
     id: 'staff-02',
+    staffId: 'GP-S-00011',
+    authUid: 'staff-auth-02',
     name: 'सुनीता पाटील (Sunita Patil)',
-    role: 'sarpanch',
+    role: 'panchayat_admin',
     roleTitleMr: 'सरपंच',
-    roleTitleEn: 'Village Sarpanch',
+    roleTitleEn: 'Village Sarpanch / Admin',
     villageId: 'shirur-rural',
     department: 'ग्रामपंचायत समिती'
   },
   {
     id: 'staff-03',
+    staffId: 'GP-S-00025',
+    authUid: 'staff-auth-03',
     name: 'अनिल मोरे (Anil More)',
-    role: 'staff',
+    role: 'panchayat_staff',
     roleTitleMr: 'देखभाल व दुरुस्ती प्रमुख',
-    roleTitleEn: 'Maintenance & Works Engineer',
+    roleTitleEn: 'Maintenance & Works Staff',
     villageId: 'shirur-rural',
     department: 'देखभाल पथक (Maintenance)'
   },
   {
     id: 'staff-04',
+    staffId: 'GP-S-00042',
+    authUid: 'staff-auth-04',
     name: 'गजानन जाधव (Gajanan Jadhav)',
     role: 'water_manager',
-    roleTitleMr: 'पाणीपुरवठा व्यवस्थापक / ऑपरेटर',
-    roleTitleEn: 'Village Water Supply Manager / Operator',
+    roleTitleMr: 'पाणीपुरवठा व्यवस्थापक',
+    roleTitleEn: 'Village Water Supply Manager',
     villageId: 'shirur-rural',
     department: 'पाणीपुरवठा विभाग (Water Supply)'
+  }
+];
+
+export const INITIAL_RESIDENT_ACCOUNTS: ResidentAccount[] = [
+  {
+    authUid: 'resident-demo-current',
+    residentId: 'GR-U-000108',
+    name: 'तुषार कांबळे (Tushar Kamble)',
+    phone: '9822012345',
+    preferredLanguage: 'mr',
+    ward: 'वॉर्ड २: गावठाण',
+    villageId: 'shirur-rural',
+    createdAt: '2026-04-20T10:00:00Z',
+    passwordHash: '1234',
+    isVerified: true
   }
 ];
 
@@ -604,6 +628,9 @@ const STORAGE_KEYS = {
   EMERGENCY: 'gramreport_emergency_v1',
   WATER_SCHEDULES: 'gramreport_water_schedules_v1',
   VILLAGE_UPDATES: 'gramreport_village_updates_v1',
+  RESIDENTS: 'gramreport_residents_v1',
+  CURRENT_RESIDENT: 'gramreport_current_resident_session_v1',
+  STAFF_ACCOUNTS: 'gramreport_staff_accounts_v1',
   CURRENT_STAFF: 'gramreport_current_staff_session',
   OFFLINE_QUEUE: 'gramreport_offline_queue_v1',
   CURRENT_VILLAGE: 'gramreport_selected_village',
@@ -632,6 +659,16 @@ class StorageService {
     if (!localStorage.getItem(STORAGE_KEYS.VILLAGE_UPDATES)) {
       localStorage.setItem(STORAGE_KEYS.VILLAGE_UPDATES, JSON.stringify(INITIAL_VILLAGE_UPDATES));
     }
+    if (!localStorage.getItem(STORAGE_KEYS.RESIDENTS)) {
+      localStorage.setItem(STORAGE_KEYS.RESIDENTS, JSON.stringify(INITIAL_RESIDENT_ACCOUNTS));
+    }
+    if (!localStorage.getItem(STORAGE_KEYS.STAFF_ACCOUNTS)) {
+      localStorage.setItem(STORAGE_KEYS.STAFF_ACCOUNTS, JSON.stringify(DEMO_STAFF_ACCOUNTS));
+    }
+    // Default demo resident session for seamless out-of-the-box exploration
+    if (!localStorage.getItem(STORAGE_KEYS.CURRENT_RESIDENT)) {
+      localStorage.setItem(STORAGE_KEYS.CURRENT_RESIDENT, JSON.stringify(INITIAL_RESIDENT_ACCOUNTS[0]));
+    }
   }
 
   // Complaints
@@ -645,10 +682,12 @@ class StorageService {
   }
 
   // Resident sanitized complaints (Strict security boundary: strips internal notes & hides other reporters' numbers)
-  getResidentComplaints(residentId: string = 'resident-demo-current'): Complaint[] {
+  getResidentComplaints(residentId?: string): Complaint[] {
+    const curResident = this.getCurrentResident();
+    const targetId = residentId || (curResident ? curResident.authUid : 'resident-demo-current');
     const complaints = this.getAllComplaints();
     return complaints
-      .filter(c => c.reporterId === residentId)
+      .filter(c => c.reporterId === targetId)
       .map(c => this.sanitizeForResident(c));
   }
 
@@ -678,6 +717,232 @@ class StorageService {
       ...safe,
       events: complaint.events.filter(e => e.isPublic)
     };
+  }
+
+  // --- RESIDENT ACCOUNTS & SESSIONS ---
+  getResidentAccounts(): ResidentAccount[] {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.RESIDENTS);
+      return data ? JSON.parse(data) : INITIAL_RESIDENT_ACCOUNTS;
+    } catch {
+      return INITIAL_RESIDENT_ACCOUNTS;
+    }
+  }
+
+  getCurrentResident(): ResidentAccount | null {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.CURRENT_RESIDENT);
+      return data ? JSON.parse(data) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  createResidentAccount(data: {
+    name: string;
+    phone: string;
+    preferredLanguage: Language;
+    ward: string;
+    villageId: string;
+    password?: string;
+  }): { account?: ResidentAccount; error?: string } {
+    const cleanPhone = data.phone.replace(/[^0-9]/g, '').slice(-10);
+    if (cleanPhone.length < 10) {
+      return { error: 'कृपया १० अंकी वैध मोबाईल क्रमांक प्रविष्ट करा.' };
+    }
+
+    const accounts = this.getResidentAccounts();
+    const existing = accounts.find(a => a.phone.replace(/[^0-9]/g, '').slice(-10) === cleanPhone);
+    if (existing) {
+      return { error: 'या मोबाईल क्रमांकावर आधीच खाते अस्तित्वात आहे. कृपया लॉगिन करा.' };
+    }
+
+    const seqNumber = 100 + accounts.length + 1;
+    const residentId = `GR-U-${String(seqNumber).padStart(6, '0')}`;
+    const authUid = `res-uid-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+    const newAccount: ResidentAccount = {
+      authUid,
+      residentId,
+      name: data.name.trim(),
+      phone: cleanPhone,
+      preferredLanguage: data.preferredLanguage || 'mr',
+      ward: data.ward,
+      villageId: data.villageId,
+      createdAt: new Date().toISOString(),
+      passwordHash: data.password || '1234',
+      isVerified: true
+    };
+
+    accounts.push(newAccount);
+    localStorage.setItem(STORAGE_KEYS.RESIDENTS, JSON.stringify(accounts));
+    localStorage.setItem(STORAGE_KEYS.CURRENT_RESIDENT, JSON.stringify(newAccount));
+
+    return { account: newAccount };
+  }
+
+  loginResident(phoneOrId: string, password?: string): { account?: ResidentAccount; error?: string } {
+    const q = phoneOrId.trim();
+    const cleanPhone = q.replace(/[^0-9]/g, '').slice(-10);
+    const accounts = this.getResidentAccounts();
+
+    const account = accounts.find(a => 
+      (cleanPhone.length === 10 && a.phone.replace(/[^0-9]/g, '').slice(-10) === cleanPhone) ||
+      a.residentId.toUpperCase() === q.toUpperCase() ||
+      a.authUid === q
+    );
+
+    if (!account) {
+      return { error: 'खाते आढळले नाही. कृपया मोबाईल क्रमांक किंवा निवासी ID तपासा.' };
+    }
+
+    if (password && account.passwordHash && account.passwordHash !== password) {
+      return { error: 'चुकीचा पासकोड / पासवर्ड. कृपया पुन्हा प्रयत्न करा.' };
+    }
+
+    localStorage.setItem(STORAGE_KEYS.CURRENT_RESIDENT, JSON.stringify(account));
+    return { account };
+  }
+
+  recoverResidentAccount(phone: string, passwordOrPin: string): { account?: ResidentAccount; error?: string } {
+    const cleanPhone = phone.replace(/[^0-9]/g, '').slice(-10);
+    if (cleanPhone.length < 10) {
+      return { error: 'कृपया १० अंकी वैध मोबाईल क्रमांक प्रविष्ट करा.' };
+    }
+
+    const accounts = this.getResidentAccounts();
+    const account = accounts.find(a => a.phone.replace(/[^0-9]/g, '').slice(-10) === cleanPhone);
+
+    if (!account) {
+      return { error: 'या मोबाईल क्रमांकाशी जोडलेले कोणतेही खाते आढळले नाही.' };
+    }
+
+    if (account.passwordHash && passwordOrPin.trim() !== account.passwordHash) {
+      return { error: 'खाते पडताळणी अयशस्वी. चुकीचा सुरक्षा पासकोड.' };
+    }
+
+    localStorage.setItem(STORAGE_KEYS.CURRENT_RESIDENT, JSON.stringify(account));
+    return { account };
+  }
+
+  logoutResident(): void {
+    localStorage.removeItem(STORAGE_KEYS.CURRENT_RESIDENT);
+  }
+
+  updateResidentProfile(authUid: string, updates: Partial<ResidentAccount>): ResidentAccount {
+    const accounts = this.getResidentAccounts();
+    const index = accounts.findIndex(a => a.authUid === authUid);
+    if (index === -1) {
+      throw new Error('Resident account not found');
+    }
+
+    const updated = { ...accounts[index], ...updates };
+    accounts[index] = updated;
+    localStorage.setItem(STORAGE_KEYS.RESIDENTS, JSON.stringify(accounts));
+
+    const current = this.getCurrentResident();
+    if (current && current.authUid === authUid) {
+      localStorage.setItem(STORAGE_KEYS.CURRENT_RESIDENT, JSON.stringify(updated));
+    }
+    return updated;
+  }
+
+  changeResidentPhone(authUid: string, newPhone: string, currentPassword?: string): { success: boolean; error?: string } {
+    const cleanPhone = newPhone.replace(/[^0-9]/g, '').slice(-10);
+    if (cleanPhone.length < 10) {
+      return { success: false, error: 'कृपया १० अंकी वैध नवीन मोबाईल क्रमांक प्रविष्ट करा.' };
+    }
+
+    const accounts = this.getResidentAccounts();
+    const current = accounts.find(a => a.authUid === authUid);
+    if (!current) {
+      return { success: false, error: 'खाते आढळले नाही.' };
+    }
+
+    if (current.passwordHash && currentPassword && current.passwordHash !== currentPassword) {
+      return { success: false, error: 'सध्याचा पासकोड चुकीचा आहे.' };
+    }
+
+    const existingOther = accounts.find(a => a.authUid !== authUid && a.phone.replace(/[^0-9]/g, '').slice(-10) === cleanPhone);
+    if (existingOther) {
+      return { success: false, error: 'हा नवीन मोबाईल क्रमांक आधीच दुसऱ्या खात्याशी जोडलेला आहे.' };
+    }
+
+    this.updateResidentProfile(authUid, { phone: cleanPhone });
+    return { success: true };
+  }
+
+  linkDraftsToResident(residentAuthUid: string, residentName: string): { linkedCount: number } {
+    let linkedCount = 0;
+    const draft = this.getDraft();
+    if (draft) {
+      linkedCount++;
+    }
+
+    const queue = this.getOfflineQueue();
+    if (queue.length > 0) {
+      const updatedQueue = queue.map(item => ({
+        ...item,
+        reporterId: residentAuthUid,
+        reporterName: residentName
+      }));
+      localStorage.setItem(STORAGE_KEYS.OFFLINE_QUEUE, JSON.stringify(updatedQueue));
+      linkedCount += queue.length;
+    }
+
+    return { linkedCount };
+  }
+
+  getUnlinkedDraftsCount(): number {
+    let count = 0;
+    if (this.getDraft()) count++;
+    count += this.getOfflineQueue().length;
+    return count;
+  }
+
+  // --- STAFF PROVISIONING & SESSIONS ---
+  getStaffAccounts(): StaffUser[] {
+    try {
+      const data = localStorage.getItem(STORAGE_KEYS.STAFF_ACCOUNTS);
+      return data ? JSON.parse(data) : DEMO_STAFF_ACCOUNTS;
+    } catch {
+      return DEMO_STAFF_ACCOUNTS;
+    }
+  }
+
+  provisionStaffAccount(
+    adminStaff: StaffUser,
+    newStaffData: {
+      name: string;
+      role: 'panchayat_admin' | 'panchayat_staff' | 'water_manager';
+      department: string;
+      villageId: string;
+    }
+  ): StaffUser {
+    if (adminStaff.role !== 'panchayat_admin' && adminStaff.role !== 'admin' && adminStaff.role !== 'sarpanch' && adminStaff.role !== 'gram_sevak') {
+      throw new Error('केवळ पंचायत ॲडमिन कर्मचारी खाते तयार करू शकतात.');
+    }
+
+    const accounts = this.getStaffAccounts();
+    const count = accounts.length + 1;
+    const staffId = `GP-S-${String(count * 10 + 2).padStart(5, '0')}`;
+    const newStaff: StaffUser = {
+      id: `staff-prov-${Date.now()}`,
+      staffId,
+      authUid: `staff-auth-${Date.now()}`,
+      name: newStaffData.name.trim(),
+      role: newStaffData.role,
+      roleTitleMr: newStaffData.role === 'water_manager' ? 'पाणीपुरवठा व्यवस्थापक' : newStaffData.role === 'panchayat_admin' ? 'पंचायत ॲडमिन' : 'पंचायत कर्मचारी',
+      roleTitleEn: newStaffData.role === 'water_manager' ? 'Water Manager' : newStaffData.role === 'panchayat_admin' ? 'Panchayat Admin' : 'Panchayat Staff',
+      villageId: newStaffData.villageId,
+      department: newStaffData.department,
+      provisionedBy: `${adminStaff.name} (${adminStaff.staffId || adminStaff.id})`,
+      provisionedAt: new Date().toISOString()
+    };
+
+    accounts.push(newStaff);
+    localStorage.setItem(STORAGE_KEYS.STAFF_ACCOUNTS, JSON.stringify(accounts));
+    return newStaff;
   }
 
   // Create new complaint
@@ -710,12 +975,17 @@ class StorageService {
     const tokenPart = Math.floor(1000 + Math.random() * 9000);
     const trackingToken = data.idempotencyKey || `TRK-${tokenPart}-${nextNumber % 1000}`;
 
+    const currentRes = this.getCurrentResident();
+    const reporterId = (data as any).reporterId || (currentRes ? currentRes.authUid : 'resident-demo-current');
+    const reporterName = data.reporterName || currentRes?.name || 'नागरिक (Citizen)';
+    const reporterPhone = data.reporterPhone || (currentRes ? currentRes.phone : '+91 98XXX XXXXX');
+
     const newComplaint: Complaint = {
       id: newId,
       trackingToken,
-      reporterId: 'resident-demo-current',
-      reporterName: data.reporterName || 'नागरिक (Citizen)',
-      reporterPhone: data.reporterPhone || '+91 98XXX XXXXX',
+      reporterId,
+      reporterName,
+      reporterPhone,
       villageId: data.villageId,
       category: data.category,
       priority: data.priority,
@@ -931,8 +1201,10 @@ class StorageService {
           landmark: item.landmark,
           location: item.location,
           photoUrl: item.photoDataUrl,
+          reporterName: (item as any).reporterName,
+          reporterId: (item as any).reporterId,
           idempotencyKey: item.idempotencyKey
-        });
+        } as any);
         syncedCount++;
       }
     }

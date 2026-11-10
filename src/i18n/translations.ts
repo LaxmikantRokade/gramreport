@@ -243,6 +243,77 @@ export const translations = {
     valScheduleReasonRequired: 'विलंब अथवा रद्द करण्याचे कारण नमूद करणे बंधनकारक आहे.',
     valScheduleMessageRequired: 'कृपया नागरिकांसाठी सूचना संदेश लिहा.',
     
+    // Auth & Accounts
+    loginPortalTitle: 'GramReport प्रवेश',
+    loginPortalSubtitle: 'आपल्या भूमिकेनुसार योग्य पर्याय निवडा',
+    residentPathTab: 'नागरिक प्रवेश',
+    residentPathDesc: 'गावातील नागरिकांसाठी: तक्रार नोंदवणे, प्रगती ट्रॅक करणे व पाणी वेळापत्रक पाहणे.',
+    staffPathTab: 'कर्मचारी व प्रशासन',
+    staffPathDesc: 'अधिकृत ग्रामपंचायत कर्मचारी, प्रशासन व पाणी व्यवस्थापकांसाठी.',
+    noStaffSignupNotice: 'सुरक्षा नियम: कर्मचारी किंवा ॲडमिनसाठी खुली नोंदणी उपलब्ध नाही. केवळ अधिकृत प्रशासकाकडून प्रदान केलेली खातीच प्रवेश करू शकतात.',
+    
+    // Resident Auth
+    residentSignInTab: 'साइन इन करा',
+    residentSignUpTab: 'नवीन खाते तयार करा',
+    residentRecoverTab: 'खाते पुनर्प्राप्त करा',
+    
+    residentNameLabel: 'पूर्ण नाव',
+    residentNamePlaceholder: 'उदा. तुषार विठ्ठल कांबळे',
+    mobileNumberLabel: 'मोबाईल क्रमांक (१० अंकी)',
+    mobileNumberPlaceholder: '९८२२० १२३४५',
+    preferredLangLabel: 'पसंतीची भाषा',
+    wardAreaLabel: 'राहणारा वॉर्ड / प्रभाग',
+    securityPinLabel: '४-अंकी सुरक्षा पिन / पासवर्ड',
+    securityPinPlaceholder: 'उदा. १२३४',
+    securityPinHint: 'खाते सुरक्षित ठेवण्यासाठी व नंतर लॉगिन करण्यासाठी',
+    
+    demoVerificationTitle: 'स्थानिक डेमो फोन पडताळणी',
+    demoVerificationDesc: 'प्रत्यक्ष एसएमएस पाठवण्यासाठी एसएमएस गेटवे (SMS Gateway) कॉन्फिगर करणे आवश्यक आहे. चाचणीसाठी खालील बटण दाबा.',
+    verifyDemoOtpBtn: '✓ फोन पडताळणी पूर्ण करा (डेमो)',
+    phoneVerifiedBadge: 'मोबाईल पडताळणी पूर्ण झाली',
+    
+    createAccountBtn: 'खाते तयार करा',
+    signInBtn: 'लॉगिन करा',
+    recoverAccountBtn: 'खाते शोधा व पडताळा',
+    forgotIdLink: 'निवासी ID विसरलात का? पुनर्प्राप्त करा',
+    backToSignIn: 'साइन इन पृष्ठावर परत जा',
+    continueAsGuest: 'अतिथी नागरिक म्हणून पुढे जा',
+    
+    accountCreatedSuccessTitle: 'खाते यशस्वीरित्या तयार झाले!',
+    accountCreatedDesc: 'आपला अधिकृत निवासी आयडी (Resident ID) खालीलप्रमाणे तयार झाला आहे.',
+    yourResidentIdLabel: 'आपला युनिक निवासी आयडी (Resident ID)',
+    saveResidentIdHint: 'हा क्रमांक भविष्यातील लॉगिन, तक्रार चौकशी व मदतीसाठी जतन करून ठेवा.',
+    proceedToHomeBtn: 'मुख्य पृष्ठावर जा',
+    
+    linkDraftsPromptTitle: 'स्थानिक मसुदे खात्याशी जोडायचे का?',
+    linkDraftsPromptDesc: 'या डिव्हाइसवर आधीपासून जतन केलेले स्थानिक मसुदे आढळले आहेत. ते तुमच्या या खात्याशी जोडायचे आहेत का?',
+    linkDraftsConfirmBtn: 'होय, मसुदे माझ्या खात्याशी जोडा',
+    linkDraftsSkipBtn: 'नको, नंतर जोडा',
+    
+    // Resident Profile
+    myProfileTitle: 'माझे खाते व प्रोफाइल',
+    myProfileSubtitle: 'वैयक्तिक माहिती व तक्रार आकडेवारी',
+    editProfileBtn: 'माहिती बदला',
+    changePhoneBtn: 'मोबाईल क्रमांक बदला',
+    currentPinConfirmLabel: 'सध्याचा सुरक्षा पिन प्रविष्ट करा',
+    newPhoneLabel: 'नवीन मोबाईल क्रमांक (१० अंकी)',
+    saveChangesBtn: 'बदल जतन करा',
+    signOutBtn: 'लॉगआउट करा (Sign Out)',
+    signOutConfirm: 'तुम्हाला खरोखर लॉगआउट करायचे आहे का?',
+    
+    // Staff Auth
+    staffIdInputLabel: 'कर्मचारी आयडी (Staff ID)',
+    staffIdPlaceholder: 'उदा. GP-S-00042 किंवा खाते निवडा',
+    staffPasscodeLabel: 'कर्मचारी सुरक्षा पासकोड',
+    staffPasscodePlaceholder: '१२३४',
+    staffSignInBtn: 'कर्मचारी कक्षात प्रवेश करा',
+    provisionedStaffTag: 'पूर्व-अधिकृत कर्मचारी',
+    
+    // Roles description
+    roleAdminDesc: 'सर्व तक्रारी व्यवस्थापन, विभाग नेमणूक, कर्मचारी प्रशासन',
+    roleStaffDesc: 'सोपविलेल्या तक्रारींचे निवारण, सार्वजनिक प्रगती व शेरे',
+    roleWaterDesc: 'पाणीपुरवठा वेळापत्रक, विलंब व जल अपडेट्स व्यवस्थापन',
+    
     // Common
     cancel: 'रद्द करा',
     save: 'जतन करा',
@@ -484,6 +555,77 @@ export const translations = {
     valScheduleReasonRequired: 'विलंब अथवा रद्द करने का कारण अनिवार्य है।',
     valScheduleMessageRequired: 'कृपया नागरिकों हेतु निर्देश लिखें।',
     
+    // Auth & Accounts
+    loginPortalTitle: 'GramReport प्रवेश',
+    loginPortalSubtitle: 'अपनी भूमिका के अनुसार उपयुक्त विकल्प चुनें',
+    residentPathTab: 'नागरिक प्रवेश',
+    residentPathDesc: 'गाँव के नागरिकों हेतु: शिकायत दर्ज करना, प्रगति ट्रैक करना व जलापूर्ति समय सारिणी देखना।',
+    staffPathTab: 'कर्मचारी एवं प्रशासन',
+    staffPathDesc: 'अधिकृत ग्राम पंचायत कर्मचारी, प्रशासन एवं जल प्रबंधकों हेतु।',
+    noStaffSignupNotice: 'सुरक्षा नियम: कर्मचारियों या एडमिन हेतु खुला पंजीकरण उपलब्ध नहीं है। केवल अधिकृत व्यवस्थापक द्वारा प्रदत्त खाते ही प्रवेश कर सकते हैं।',
+    
+    // Resident Auth
+    residentSignInTab: 'साइन इन करें',
+    residentSignUpTab: 'नया खाता बनाएँ',
+    residentRecoverTab: 'खाता पुनर्प्राप्त करें',
+    
+    residentNameLabel: 'पूरा नाम',
+    residentNamePlaceholder: 'उदा. तुषार विट्ठल कांबले',
+    mobileNumberLabel: 'मोबाइल नंबर (१० अंक)',
+    mobileNumberPlaceholder: '९८२२० १२३४५',
+    preferredLangLabel: 'पसंदीदा भाषा',
+    wardAreaLabel: 'निवासी वार्ड / प्रभाग',
+    securityPinLabel: '४-अंकीय सुरक्षा पिन / पासवर्ड',
+    securityPinPlaceholder: 'उदा. १२३४',
+    securityPinHint: 'खाते को सुरक्षित रखने और बाद में लॉगिन करने हेतु',
+    
+    demoVerificationTitle: 'स्थानीय डेमो फ़ोन सत्यापन',
+    demoVerificationDesc: 'वास्तविक एसएमएस भेजने हेतु एसएमएस गेटवे कॉन्फ़िगर करना अनिवार्य है। परीक्षण हेतु नीचे बटन दबाएँ।',
+    verifyDemoOtpBtn: '✓ फ़ोन सत्यापन पूरा करें (डेमो)',
+    phoneVerifiedBadge: 'मोबाइल सत्यापन पूरा हुआ',
+    
+    createAccountBtn: 'खाता बनाएँ',
+    signInBtn: 'लॉगिन करें',
+    recoverAccountBtn: 'खाता खोजें व सत्यापित करें',
+    forgotIdLink: 'निवासी ID भूल गए? पुनर्प्राप्त करें',
+    backToSignIn: 'साइन इन पृष्ठ पर लौटें',
+    continueAsGuest: 'अतिथि नागरिक के रूप में आगे बढ़ें',
+    
+    accountCreatedSuccessTitle: 'खाता सफलतापूर्वक तैयार हुआ!',
+    accountCreatedDesc: 'आपका आधिकारिक निवासी आईडी (Resident ID) निम्नवत तैयार हुआ है।',
+    yourResidentIdLabel: 'आपका विशिष्ट निवासी आईडी (Resident ID)',
+    saveResidentIdHint: 'यह क्रमांक भविष्य के लॉगिन, शिकायत पूछताछ और सहायता हेतु सुरक्षित रखें।',
+    proceedToHomeBtn: 'मुख्य पृष्ठ पर जाएँ',
+    
+    linkDraftsPromptTitle: 'स्थानीय ड्राफ्ट खाते से जोड़ें?',
+    linkDraftsPromptDesc: 'इस डिवाइस पर पहले से सहेजे गए स्थानीय ड्राफ्ट मिले हैं। क्या आप उन्हें इस खाते से जोड़ना चाहते हैं?',
+    linkDraftsConfirmBtn: 'हाँ, ड्राफ्ट मेरे खाते से जोड़ें',
+    linkDraftsSkipBtn: 'नहीं, बाद में जोड़ें',
+    
+    // Resident Profile
+    myProfileTitle: 'मेरा खाता एवं प्रोफाइल',
+    myProfileSubtitle: 'व्यक्तिगत जानकारी एवं शिकायत आँकड़े',
+    editProfileBtn: 'जानकारी बदलें',
+    changePhoneBtn: 'मोबाइल नंबर बदलें',
+    currentPinConfirmLabel: 'वर्तमान सुरक्षा पिन दर्ज करें',
+    newPhoneLabel: 'नया मोबाइल नंबर (१० अंक)',
+    saveChangesBtn: 'परिवर्तन सहेजें',
+    signOutBtn: 'लॉगआउट करें (Sign Out)',
+    signOutConfirm: 'क्या आप वास्तव में लॉगआउट करना चाहते हैं?',
+    
+    // Staff Auth
+    staffIdInputLabel: 'कर्मचारी आईडी (Staff ID)',
+    staffIdPlaceholder: 'उदा. GP-S-00042 अथवा खाता चुनें',
+    staffPasscodeLabel: 'कर्मचारी सुरक्षा पासकोड',
+    staffPasscodePlaceholder: '१२३४',
+    staffSignInBtn: 'कर्मचारी कक्ष में प्रवेश करें',
+    provisionedStaffTag: 'पूर्व-अधिकृत कर्मचारी',
+    
+    // Roles description
+    roleAdminDesc: 'समस्त शिकायत प्रबंधन, विभाग आवंटन, कर्मचारी प्रशासन',
+    roleStaffDesc: 'आवंटित शिकायतों का निवारण, सार्वजनिक प्रगति व टिप्पणियाँ',
+    roleWaterDesc: 'जलापूर्ति समय सारिणी, विलंब व जल अपडेट्स प्रबंधन',
+    
     cancel: 'रद्द करें',
     save: 'सहेजें',
     close: 'बंद करें',
@@ -723,6 +865,77 @@ export const translations = {
     valScheduleTimeRequired: 'Please select start and end times.',
     valScheduleReasonRequired: 'Reason for delay or cancellation is required.',
     valScheduleMessageRequired: 'Please enter a resident-facing message.',
+    
+    // Auth & Accounts
+    loginPortalTitle: 'GramReport Login',
+    loginPortalSubtitle: 'Select the right entry path for your role',
+    residentPathTab: 'Resident Portal',
+    residentPathDesc: 'For village residents: report issues, track progress, and view water schedules.',
+    staffPathTab: 'Staff & Administration',
+    staffPathDesc: 'Restricted to authorized Panchayat staff, administrators, and water managers.',
+    noStaffSignupNotice: 'Security Rule: Open registration for staff or admin roles is not allowed. Only accounts provisioned by an authorized administrator may sign in.',
+    
+    // Resident Auth
+    residentSignInTab: 'Sign In',
+    residentSignUpTab: 'Create Account',
+    residentRecoverTab: 'Recover Account',
+    
+    residentNameLabel: 'Full Name',
+    residentNamePlaceholder: 'e.g. Tushar V. Kamble',
+    mobileNumberLabel: 'Mobile Number (10 digits)',
+    mobileNumberPlaceholder: '98220 12345',
+    preferredLangLabel: 'Preferred Language',
+    wardAreaLabel: 'Resident Ward / Area',
+    securityPinLabel: '4-Digit Security PIN / Password',
+    securityPinPlaceholder: 'e.g. 1234',
+    securityPinHint: 'Used to protect your account and sign in later',
+    
+    demoVerificationTitle: 'Local Demo Phone Verification',
+    demoVerificationDesc: 'Live SMS delivery requires real SMS gateway credentials. Tap below to simulate instant phone verification.',
+    verifyDemoOtpBtn: '✓ Verify Phone (Demo Mode)',
+    phoneVerifiedBadge: 'Mobile Phone Verified',
+    
+    createAccountBtn: 'Create Account',
+    signInBtn: 'Sign In',
+    recoverAccountBtn: 'Find & Verify Account',
+    forgotIdLink: 'Forgot Resident ID? Recover account',
+    backToSignIn: 'Back to Sign In',
+    continueAsGuest: 'Continue as Guest Resident',
+    
+    accountCreatedSuccessTitle: 'Account Created Successfully!',
+    accountCreatedDesc: 'Your official Resident ID has been generated as shown below.',
+    yourResidentIdLabel: 'Your Unique Resident ID',
+    saveResidentIdHint: 'Save this ID for signing in, tracking queries, and village support.',
+    proceedToHomeBtn: 'Proceed to Home',
+    
+    linkDraftsPromptTitle: 'Link Local Drafts to Your Account?',
+    linkDraftsPromptDesc: 'We detected unlinked drafts and queued complaints on this device. Would you like to attach them to your account?',
+    linkDraftsConfirmBtn: 'Yes, Link Drafts to My Account',
+    linkDraftsSkipBtn: 'No, Keep Separate',
+    
+    // Resident Profile
+    myProfileTitle: 'My Account & Profile',
+    myProfileSubtitle: 'Personal info and complaint history',
+    editProfileBtn: 'Edit Details',
+    changePhoneBtn: 'Change Mobile Number',
+    currentPinConfirmLabel: 'Enter Current Security PIN',
+    newPhoneLabel: 'New Mobile Number (10 digits)',
+    saveChangesBtn: 'Save Changes',
+    signOutBtn: 'Sign Out',
+    signOutConfirm: 'Are you sure you want to sign out?',
+    
+    // Staff Auth
+    staffIdInputLabel: 'Staff ID Identifier',
+    staffIdPlaceholder: 'e.g. GP-S-00042 or select account',
+    staffPasscodeLabel: 'Staff Security Passcode',
+    staffPasscodePlaceholder: '1234',
+    staffSignInBtn: 'Sign In to Staff Desk',
+    provisionedStaffTag: 'Pre-Provisioned Staff',
+    
+    // Roles description
+    roleAdminDesc: 'Full complaint management, department assignments, staff administration',
+    roleStaffDesc: 'Assigned complaint resolution, public progress messages, internal notes',
+    roleWaterDesc: 'Water supply schedules, delay notices, and pressure updates management',
     
     cancel: 'Cancel',
     save: 'Save',

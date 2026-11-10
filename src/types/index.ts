@@ -196,12 +196,36 @@ export interface VillageUpdate {
 }
 
 export interface StaffUser {
-  id: string;
+  id: string; // internal id e.g. 'staff-01'
+  staffId: string; // friendly identifier e.g. 'GP-S-00010'
+  authUid?: string; // private immutable authentication identifier
   name: string;
-  role: 'staff' | 'admin' | 'sarpanch' | 'gram_sevak' | 'water_manager';
+  role: 'panchayat_admin' | 'panchayat_staff' | 'water_manager' | 'sarpanch' | 'gram_sevak' | 'staff' | 'admin';
   roleTitleMr: string;
   roleTitleEn: string;
   villageId: string;
   department: string;
   avatarUrl?: string;
+  provisionedBy?: string;
+  provisionedAt?: string;
+}
+
+export interface ResidentAccount {
+  authUid: string; // private immutable authentication key (UUID)
+  residentId: string; // user-friendly format e.g. "GR-U-000108"
+  name: string;
+  phone: string; // e.g. "9822012345"
+  preferredLanguage: Language;
+  ward: string;
+  villageId: string;
+  createdAt: string;
+  passwordHash?: string; // local demo passcode
+  isVerified: boolean;
+}
+
+export interface AuthSession {
+  userType: 'resident' | 'staff' | 'guest';
+  resident?: ResidentAccount;
+  staff?: StaffUser;
+  token?: string;
 }

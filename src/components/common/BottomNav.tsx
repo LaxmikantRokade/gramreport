@@ -1,6 +1,6 @@
 import React from 'react';
 import { Language, StaffUser } from '../../types';
-import { Home, PlusCircle, Search, Bell, Shield, Droplets } from 'lucide-react';
+import { Home, PlusCircle, Search, Bell, Shield, Droplets, User } from 'lucide-react';
 
 interface BottomNavProps {
   currentTab: string;
@@ -21,9 +21,10 @@ export const BottomNav: React.FC<BottomNavProps> = ({
 
   const residentNavItems = [
     { id: 'home', labelMr: 'मुख्य पृष्ठ', labelHi: 'मुख्य पृष्ठ', labelEn: 'Home', icon: Home },
-    { id: 'village_updates', labelMr: 'घडामोडी व पाणी', labelHi: 'अपडेट व जल', labelEn: 'Updates', icon: Bell },
+    { id: 'village_updates', labelMr: 'घडामोडी', labelHi: 'अपडेट्स', labelEn: 'Updates', icon: Bell },
     { id: 'new', labelMr: 'तक्रार नोंदवा', labelHi: 'शिकायत दर्ज', labelEn: 'Report', icon: PlusCircle, isPrimary: true },
-    { id: 'track', labelMr: 'तक्रार स्थिती', labelHi: 'स्थिति', labelEn: 'Track', icon: Search }
+    { id: 'track', labelMr: 'तक्रार स्थिती', labelHi: 'स्थिति', labelEn: 'Track', icon: Search },
+    { id: 'profile', labelMr: 'माझे खाते', labelHi: 'प्रोफाइल', labelEn: 'Account', icon: User }
   ];
 
   const isWaterManager = staffUser?.role === 'water_manager';
