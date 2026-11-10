@@ -38,6 +38,8 @@ export class SupabaseService {
   }
 
   // Resident Sign-up with Supabase Auth
+  // Security guard: When live SMS/OTP gateway is not configured, we do not fabricate
+  // email aliases or treat unverified passcodes as verified phone accounts.
   async signUpResident(data: {
     name: string;
     phone: string;
@@ -45,71 +47,11 @@ export class SupabaseService {
     ward: string;
     villageId: string;
     preferredLanguage: Language;
-  }): Promise<{ account?: ResidentAccount; error?: string }> {
-    if (!supabase) return { error: 'Supabase backend is not configured' };
-
-    try {
-      const cleanPhone = data.phone.replace(/\D/g, '');
-      const authEmail = `resident.${cleanPhone}@gramreport.org`;
-
-      // 1. Create auth user in Supabase Auth
-      const { data: authData, error: authError } = await supabase.auth.signUp({
-        email: authEmail,
-        password: data.password,
-        options: {
-          data: {
-            name: data.name,
-            phone: data.phone,
-            role: 'resident'
-          }
-        }
-      });
-
-      if (authError || !authData.user) {
-        return { error: authError?.message || 'Failed to create resident auth user' };
-      }
-
-      // 2. Generate friendly Resident ID (e.g. "GR-U-000108")
-      const randomSuffix = Math.floor(100000 + Math.random() * 900000);
-      const residentId = `GR-U-${randomSuffix}`;
-
-      // 3. Insert profile into public.residents
-      const { data: residentRow, error: profileError } = await supabase
-        .from('residents')
-        .insert({
-          auth_uid: authData.user.id,
-          resident_id: residentId,
-          name: data.name,
-          phone: data.phone,
-          preferred_language: data.preferredLanguage,
-          ward: data.ward,
-          village_id: data.villageId,
-          is_verified: false
-        })
-        .select()
-        .single();
-
-      if (profileError) {
-        return { error: profileError.message };
-      }
-
-      const account: ResidentAccount = {
-        id: residentRow.id,
-        residentId: residentRow.resident_id,
-        authUid: residentRow.auth_uid,
-        name: residentRow.name,
-        phone: residentRow.phone,
-        preferredLanguage: residentRow.preferred_language,
-        ward: residentRow.ward,
-        villageId: residentRow.village_id,
-        createdAt: residentRow.created_at,
-        isVerified: residentRow.is_verified
-      };
-
-      return { account };
-    } catch (err: any) {
-      return { error: err.message || 'Error creating resident account' };
-    }
+  }): Promise<{ account?: ResidentAccount; error?: string; isSmsNotConfigured?: boolean }> {
+    return { 
+      error: 'थेट एसएमएस गेटवे (SMS OTP Gateway) अद्याप कॉन्फिगर केलेला नाही. अनधिकृत किंवा अपडताळित खाती टाळण्यासाठी थेट उत्पादन नोंदणी मर्यादित आहे. कृपया स्थानिक चाचणी/डेमो खात्याचा वापर करा.',
+      isSmsNotConfigured: true 
+    };
   }
 
   // Resident Sign-in with Supabase Auth

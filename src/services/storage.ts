@@ -208,7 +208,9 @@ export const INITIAL_RESIDENT_ACCOUNTS: ResidentAccount[] = [
     villageId: 'shirur-rural',
     createdAt: '2026-04-20T10:00:00Z',
     passwordHash: '1234',
-    isVerified: true
+    isVerified: false, // Demo account: unverified phone without live SMS gateway
+    isDemoAccount: true,
+    verificationStatus: 'unverified_demo'
   }
 ];
 
@@ -879,7 +881,9 @@ class StorageService {
       villageId: data.villageId,
       createdAt: new Date().toISOString(),
       passwordHash: data.password || '1234',
-      isVerified: true
+      isVerified: false, // Never mark as verified without real SMS OTP gateway
+      isDemoAccount: true,
+      verificationStatus: 'unverified_demo'
     };
 
     accounts.push(newAccount);

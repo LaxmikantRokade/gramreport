@@ -147,33 +147,12 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
     }
 
     if (!isPhoneVerified) {
-      setSignupError(lang === 'mr' ? 'कृपया पुढे जाण्यापूर्वी फोन पडताळणी पूर्ण करा.' : 'Please verify phone before proceeding.');
+      setSignupError(lang === 'mr' ? 'कृपया पुढे जाण्यापूर्वी स्थानिक डेमो चाचणी पर्याय निवडा.' : 'Please select demo test simulation before proceeding.');
       return;
     }
 
-    if (isSupabaseConfigured) {
-      const res = await supabaseService.signUpResident({
-        name: signupName.trim(),
-        phone: clean,
-        preferredLanguage: signupLang,
-        ward: signupWard,
-        villageId: village.id,
-        password: signupPassword
-      });
-
-      if (res.error) {
-        setSignupError(res.error);
-        return;
-      }
-
-      if (res.account) {
-        storage.loginResidentSession(res.account);
-        setNewlyCreatedAccount(res.account);
-        setResidentMode('success');
-      }
-      return;
-    }
-
+    // Since real SMS/OTP provider is not yet configured, create local demo account
+    // Never present unverified public accounts as real, verified accounts.
     const res = storage.createResidentAccount({
       name: signupName.trim(),
       phone: clean,
@@ -189,6 +168,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
     }
 
     if (res.account) {
+      storage.loginResidentSession(res.account);
       setNewlyCreatedAccount(res.account);
       setResidentMode('success');
     }
@@ -492,6 +472,17 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
             {/* 2. RESIDENT SIGN UP VIEW */}
             {residentMode === 'signup' && (
               <form onSubmit={handleResidentSignUp} className="space-y-3.5">
+                {/* Truthful SMS Gateway & Demo Signup Status Banner */}
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 space-y-1">
+                  <div className="flex items-center gap-1.5 font-bold text-amber-900">
+                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                    <span>{t.smsNotConfiguredTitle}</span>
+                  </div>
+                  <p className="text-[11px] text-amber-800 leading-relaxed">
+                    {t.smsNotConfiguredDesc}
+                  </p>
+                </div>
+
                 {signupError && (
                   <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2">
                     <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
@@ -590,27 +581,25 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                 </div>
 
                 {/* Verification Box: Demo OTP */}
-                <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 space-y-2">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-amber-900 flex items-center gap-1.5">
-                      <Phone className="w-3.5 h-3.5 text-amber-700" />
+                    <span className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5 text-slate-700" />
                       {t.demoVerificationTitle}
                     </span>
-                    <div className="flex items-center gap-1">
-                      <span className="text-[9px] font-mono font-bold bg-amber-200/80 text-amber-900 px-1.5 py-0.5 rounded">
-                        SMS Provider: Not Configured
-                      </span>
-                      {isPhoneVerified && (
-                        <span className="text-[10px] font-bold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1">
-                          <Check className="w-3 h-3" /> {t.phoneVerifiedBadge}
-                        </span>
-                      )}
-                    </div>
+                    <span className="text-[9px] font-mono font-bold bg-amber-100 text-amber-900 border border-amber-300 px-1.5 py-0.5 rounded">
+                      SMS Provider: Not Configured
+                    </span>
                   </div>
-                  <p className="text-[11px] text-amber-800 leading-relaxed">
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
                     {t.demoVerificationDesc}
                   </p>
-                  {!isPhoneVerified && (
+                  {isPhoneVerified ? (
+                    <div className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-bold text-amber-900 flex items-center gap-1.5">
+                      <Check className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                      <span>{t.phoneVerifiedBadge}</span>
+                    </div>
+                  ) : (
                     <button
                       type="button"
                       onClick={() => {
@@ -622,7 +611,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                         setIsPhoneVerified(true);
                         setSignupError(null);
                       }}
-                      className="w-full py-2 px-3 rounded-lg bg-amber-200/80 hover:bg-amber-300 text-amber-950 text-xs font-bold transition-all cursor-pointer"
+                      className="w-full py-2 px-3 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-bold transition-all cursor-pointer border border-amber-300"
                     >
                       {t.verifyDemoOtpBtn}
                     </button>
@@ -757,9 +746,14 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
 
                 {/* Friendly Resident ID Display Card */}
                 <div className="p-4 rounded-2xl bg-[#F8F6F0] border-2 border-[#1E834B]/30 text-left space-y-2">
-                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
-                    {t.yourResidentIdLabel}
-                  </span>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">
+                      {t.yourResidentIdLabel}
+                    </span>
+                    <span className="text-[10px] font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">
+                      {t.unverifiedPhoneBadge}
+                    </span>
+                  </div>
                   <div className="flex items-center justify-between">
                     <span className="text-xl font-black text-[#0F3822] font-mono tracking-wider">
                       {newlyCreatedAccount.residentId}
@@ -776,11 +770,12 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                   <div className="pt-2 border-t border-slate-200/80 text-[11px] text-slate-600 space-y-0.5">
                     <div>नाव: <strong>{newlyCreatedAccount.name}</strong></div>
                     <div>वॉर्ड: <strong>{newlyCreatedAccount.ward}</strong></div>
+                    <div>मोबाईल: <strong>+91 {newlyCreatedAccount.phone}</strong></div>
                   </div>
                 </div>
 
                 <p className="text-[11px] text-amber-900 bg-amber-50 p-2.5 rounded-xl border border-amber-200/80 text-left">
-                  📌 <strong>सूचना:</strong> {t.saveResidentIdHint}
+                  ⚠️ <strong>{t.unverifiedPhoneNotice}</strong> {t.saveResidentIdHint}
                 </p>
 
                 <button

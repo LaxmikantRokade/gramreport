@@ -282,7 +282,9 @@ export interface ResidentAccount {
   villageId: string;
   createdAt: string;
   passwordHash?: string; // local demo passcode
-  isVerified: boolean;
+  isVerified: boolean; // false unless confirmed via real SMS/OTP gateway
+  isDemoAccount?: boolean;
+  verificationStatus?: 'unverified_demo' | 'phone_otp_verified' | 'pending_sms';
 }
 
 export interface AuthSession {

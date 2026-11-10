@@ -158,6 +158,14 @@ export const ResidentProfile: React.FC<ResidentProfileProps> = ({
               <span className="text-xs text-slate-500 block">
                 +91 {resident.phone}
               </span>
+              {!resident.isVerified && (
+                <div className="mt-1 flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
+                    <AlertCircle className="w-3 h-3 text-amber-600 shrink-0" />
+                    {lang === 'mr' ? 'अपडताळित फोन (डेमो खाते)' : lang === 'hi' ? 'असत्यापित फ़ोन (डेमो खाता)' : 'Unverified Phone (Demo Account)'}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -189,6 +197,21 @@ export const ResidentProfile: React.FC<ResidentProfileProps> = ({
             <span>{copiedId ? t.copy : t.copy}</span>
           </button>
         </div>
+
+        {/* Warning: Unverified demo phone status */}
+        {!resident.isVerified && (
+          <div className="p-3 rounded-xl bg-amber-50 border border-amber-200/90 text-amber-950 text-xs flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <span className="font-bold text-[11px] block text-amber-900">
+                {lang === 'mr' ? 'मोबाईल पडताळणी प्रलंबित (SMS Gateway Pending)' : 'Phone Verification Pending (SMS Gateway)'}
+              </span>
+              <p className="text-[10px] text-amber-800 leading-relaxed">
+                {t.unverifiedPhoneNotice || 'सुरक्षा नोंद: प्रत्यक्ष एसएमएस द्वारे पडताळणी झालेली नसल्यामुळे हे खाते अधिकृत शासकीय सत्यापित खाते नाही.'}
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Info Grid */}
         <div className="grid grid-cols-2 gap-2 text-xs pt-1 border-t border-slate-100">
