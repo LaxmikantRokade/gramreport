@@ -1,6 +1,7 @@
 import React from 'react';
 import { StaffUser, Language } from '../../types';
 import { translations } from '../../i18n/translations';
+import { isStrictLiveMode } from '../../services/supabaseClient';
 import { Shield, User, Lock, ArrowRight, X, AlertTriangle } from 'lucide-react';
 
 interface RoleSwitcherModalProps {
@@ -152,7 +153,13 @@ export const RoleSwitcherModal: React.FC<RoleSwitcherModalProps> = ({
         </div>
 
         <div className="text-[10px] text-slate-400 text-center pt-1">
-          {t.demoModeNotice}
+          {isStrictLiveMode
+            ? lang === 'mr'
+              ? 'Supabase Live: भूमिका व प्रवेश नियंत्रण सर्व्हरवर RLS द्वारे संरक्षित आहे.'
+              : lang === 'hi'
+              ? 'Supabase Live: भूमिका और पहुँच नियंत्रण सर्वर पर RLS द्वारा सुरक्षित है।'
+              : 'Supabase Live: Role boundaries enforced server-side via RLS.'
+            : t.demoModeNotice}
         </div>
       </div>
     </div>

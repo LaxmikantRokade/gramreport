@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ResidentAccount, Language, Village, Complaint } from '../../types';
 import { translations } from '../../i18n/translations';
 import { storage } from '../../services/storage';
-import { isSupabaseConfigured } from '../../services/supabaseClient';
+import { supabaseService } from '../../services/supabaseService';
+import { isStrictLiveMode, isSupabaseConfigured } from '../../services/supabaseClient';
 import { 
   User, 
   Phone, 
@@ -45,16 +46,40 @@ export const ResidentProfile: React.FC<ResidentProfileProps> = ({
 }) => {
   const t = translations[lang];
 
-  const activeWards = storage.getActiveWardNames(village.id, lang);
-  const wardOptions = activeWards.includes(resident.ward) 
-    ? activeWards 
+  const [liveWards, setLiveWards] = useState<string[] | null>(null);
+  const demoWards = isStrictLiveMode ? [] : storage.getActiveWardNames(village.id, lang);
+  const activeWards = isStrictLiveMode
+    ? liveWards !== null
+      ? liveWards
+      : village.wards || []
+    : demoWards;
+  const wardOptions = activeWards.includes(resident.ward)
+    ? activeWards
     : [resident.ward, ...activeWards];
+
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    void supabaseService.fetchActiveWards(village.id).then((rows) => {
+      if (cancelled || !rows) return;
+      setLiveWards(
+        rows.map((w) =>
+          lang === 'mr' ? w.fullNameMr : lang === 'hi' ? w.fullNameHi : w.fullNameEn
+        )
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [village.id, lang]);
 
   const [copiedId, setCopiedId] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [editName, setEditName] = useState(resident.name);
   const [editWard, setEditWard] = useState(resident.ward);
   const [editLang, setEditLang] = useState<Language>(resident.preferredLanguage || lang);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
 
   // Change phone state
   const [isChangingPhone, setIsChangingPhone] = useState(false);
@@ -67,18 +92,73 @@ export const ResidentProfile: React.FC<ResidentProfileProps> = ({
   const unlinkedCount = storage.getUnlinkedDraftsCount();
   const [draftLinkedSuccess, setDraftLinkedSuccess] = useState<string | null>(null);
 
-  const handleCopyId = () => {
-    navigator.clipboard.writeText(resident.residentId);
-    setCopiedId(true);
-    setTimeout(() => setCopiedId(false), 2000);
+  const [profileError, setProfileError] = useState<string | null>(null);
+
+  const handleCopyId = async () => {
+    try {
+      await navigator.clipboard.writeText(resident.residentId);
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 2000);
+    } catch {
+      // Ignore clipboard failure
+    }
   };
 
-  const handleSaveProfile = (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editName.trim()) return;
+    setProfileError(null);
+    setProfileSuccess(null);
+    const trimmedName = editName.trim();
+    if (trimmedName.length < 2) {
+      setProfileError(
+        lang === 'mr'
+          ? 'कृपया किमान २ अक्षरांचे वैध नाव प्रविष्ट करा.'
+          : lang === 'hi'
+          ? 'कृपया कम से कम 2 अक्षरों का वैध नाम दर्ज करें।'
+          : 'Please enter a valid name of at least 2 characters.'
+      );
+      return;
+    }
+
+    if (isStrictLiveMode) {
+      setIsSavingProfile(true);
+      const res = await supabaseService.updateResidentProfileOnline({
+        name: trimmedName,
+        ward: editWard,
+        preferredLanguage: editLang
+      });
+      setIsSavingProfile(false);
+      if (res.error || !res.account) {
+        setProfileError(
+          res.error ||
+            (lang === 'mr'
+              ? 'प्रोफाइल जतन करताना त्रुटी आली.'
+              : lang === 'hi'
+              ? 'प्रोफ़ाइल सहेजते समय त्रुटि हुई।'
+              : 'Could not save profile changes.')
+        );
+        return;
+      }
+      storage.loginResidentSession(res.account);
+      if (res.account.preferredLanguage && res.account.preferredLanguage !== lang) {
+        onLanguageChange(res.account.preferredLanguage);
+      }
+      onUpdateResident(res.account);
+      setIsEditing(false);
+      const updatedLang = res.account.preferredLanguage || lang;
+      setProfileSuccess(
+        updatedLang === 'mr'
+          ? 'प्रोफाइल यशस्वीरित्या अद्यतनित झाले!'
+          : updatedLang === 'hi'
+          ? 'प्रोफ़ाइल सफलतापूर्वक अपडेट हो गई!'
+          : 'Profile updated successfully!'
+      );
+      setTimeout(() => setProfileSuccess(null), 3500);
+      return;
+    }
 
     const updated = storage.updateResidentProfile(resident.authUid, {
-      name: editName.trim(),
+      name: trimmedName,
       ward: editWard,
       preferredLanguage: editLang
     });
@@ -89,11 +169,31 @@ export const ResidentProfile: React.FC<ResidentProfileProps> = ({
 
     onUpdateResident(updated);
     setIsEditing(false);
+    const updatedLang = editLang || lang;
+    setProfileSuccess(
+      updatedLang === 'mr'
+        ? 'प्रोफाइल अद्यतनित झाले!'
+        : updatedLang === 'hi'
+        ? 'प्रोफ़ाइल अपडेट हो गई!'
+        : 'Profile updated!'
+    );
+    setTimeout(() => setProfileSuccess(null), 3000);
   };
 
   const handleChangePhoneSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setPhoneChangeError(null);
+
+    if (isStrictLiveMode) {
+      setPhoneChangeError(
+        lang === 'mr'
+          ? 'मोबाईल क्रमांक बदलण्यासाठी थेट SMS OTP सेवा कॉन्फिगर करणे आवश्यक आहे.'
+          : lang === 'hi'
+          ? 'मोबाइल नंबर बदलने के लिए लाइव SMS OTP सेवा कॉन्फ़िगर होना आवश्यक है।'
+          : 'Changing phone number in live mode requires SMS OTP verification.'
+      );
+      return;
+    }
 
     const res = storage.changeResidentPhone(resident.authUid, newPhone, currentPin);
     if (!res.success) {
@@ -162,7 +262,9 @@ export const ResidentProfile: React.FC<ResidentProfileProps> = ({
                 <div className="mt-1 flex items-center gap-1.5">
                   <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300">
                     <AlertCircle className="w-3 h-3 text-amber-600 shrink-0" />
-                    {lang === 'mr' ? 'अपडताळित फोन (डेमो खाते)' : lang === 'hi' ? 'असत्यापित फ़ोन (डेमो खाता)' : 'Unverified Phone (Demo Account)'}
+                    {isStrictLiveMode
+                      ? (lang === 'mr' ? 'अपडताळित फोन (SMS OTP प्रलंबित)' : lang === 'hi' ? 'असत्यापित फ़ोन (SMS OTP लंबित)' : 'Unverified Phone (SMS OTP Pending)')
+                      : (lang === 'mr' ? 'अपडताळित फोन (डेमो खाते)' : lang === 'hi' ? 'असत्यापित फ़ोन (डेमो खाता)' : 'Unverified Phone (Demo Account)')}
                   </span>
                 </div>
               )}
@@ -194,7 +296,7 @@ export const ResidentProfile: React.FC<ResidentProfileProps> = ({
             className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-[#0F3822] hover:bg-slate-50 flex items-center gap-1 shadow-2xs cursor-pointer"
           >
             {copiedId ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copiedId ? t.copy : t.copy}</span>
+            <span>{copiedId ? '✓' : t.copy}</span>
           </button>
         </div>
 
@@ -247,6 +349,13 @@ export const ResidentProfile: React.FC<ResidentProfileProps> = ({
           <h3 className="text-xs font-bold text-[#0F3822] uppercase tracking-wider">
             {t.editProfileBtn}
           </h3>
+
+          {profileError && (
+            <div role="alert" className="p-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-1.5">
+              <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span>{profileError}</span>
+            </div>
+          )}
 
           <div>
             <label className="block text-[11px] font-bold text-slate-600 mb-1">
@@ -304,12 +413,20 @@ export const ResidentProfile: React.FC<ResidentProfileProps> = ({
             </button>
             <button
               type="submit"
-              className="btn-primary py-1.5 px-4 text-xs font-bold"
+              disabled={isSavingProfile}
+              className="btn-primary py-1.5 px-4 text-xs font-bold disabled:opacity-60 cursor-pointer"
             >
-              {t.saveChangesBtn}
+              {isSavingProfile ? '...' : t.saveChangesBtn}
             </button>
           </div>
         </form>
+      )}
+
+      {profileSuccess && (
+        <div role="status" className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold flex items-center gap-1.5">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{profileSuccess}</span>
+        </div>
       )}
 
       {/* Change Phone Form Modal */}
@@ -440,7 +557,7 @@ export const ResidentProfile: React.FC<ResidentProfileProps> = ({
             {complaints.map((c) => (
               <div
                 key={c.id}
-                onClick={() => onNavigateTrack(c.id)}
+                onClick={() => onNavigateTrack(c.trackingToken || c.id)}
                 className="p-2.5 rounded-xl border border-slate-100 bg-slate-50/70 hover:bg-slate-100/80 transition-all flex items-center justify-between cursor-pointer"
               >
                 <div>
@@ -466,13 +583,15 @@ export const ResidentProfile: React.FC<ResidentProfileProps> = ({
         )}
       </div>
 
-      {/* Local Demo Safeguard Banner */}
-      <div className="p-3 rounded-xl bg-slate-100 text-[11px] text-slate-600 flex items-start gap-2">
-        <ShieldCheck className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
-        <p className="leading-relaxed">
-          {t.demoNoticeAlert}
-        </p>
-      </div>
+      {/* Local Demo Safeguard Banner (demo mode only) */}
+      {!isSupabaseConfigured && (
+        <div className="p-3 rounded-xl bg-slate-100 text-[11px] text-slate-600 flex items-start gap-2">
+          <ShieldCheck className="w-4 h-4 text-slate-500 shrink-0 mt-0.5" />
+          <p className="leading-relaxed">
+            {t.demoNoticeAlert}
+          </p>
+        </div>
+      )}
     </div>
   );
 };

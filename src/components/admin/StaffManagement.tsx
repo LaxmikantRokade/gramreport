@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { StaffUser, StaffAuditLog, Language, Village } from '../../types';
 import { storage } from '../../services/storage';
+import { supabaseService } from '../../services/supabaseService';
+import { isStrictLiveMode } from '../../services/supabaseClient';
 import { translations } from '../../i18n/translations';
 import { 
   Users, 
@@ -67,16 +69,31 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
   const [editRole, setEditRole] = useState<'panchayat_admin' | 'panchayat_staff' | 'water_manager'>('panchayat_staff');
   const [editDepartment, setEditDepartment] = useState('');
   const [showRoleChangeWarning, setShowRoleChangeWarning] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [isBusy, setIsBusy] = useState(false);
 
   // Load staff list & audit logs
-  const reloadData = () => {
+  const reloadData = async () => {
+    if (isStrictLiveMode) {
+      const [dirRes, logs] = await Promise.all([
+        supabaseService.fetchStaffDirectory(village.id),
+        supabaseService.fetchStaffAuditLogs(village.id)
+      ]);
+      if (dirRes.error) {
+        setActionError(dirRes.error);
+      } else {
+        setStaffList(dirRes.staff);
+      }
+      setAuditLogs(logs);
+      return;
+    }
     setStaffList(storage.getStaffAccounts(village.id));
     setAuditLogs(storage.getStaffAuditLogs(village.id));
   };
 
   useEffect(() => {
-    reloadData();
-  }, [village]);
+    void reloadData();
+  }, [village.id]);
 
   // Filtered staff list
   const filteredStaff = staffList.filter(s => {
@@ -92,9 +109,10 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
   });
 
   // Handle Add Staff
-  const handleAddStaff = (e: React.FormEvent) => {
+  const handleAddStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+    setActionError(null);
 
     if (!newName.trim() || newName.trim().length < 2) {
       setFormError(lang === 'mr' ? 'कृपया कर्मचाऱ्याचे वैध नाव प्रविष्ट करा.' : 'Please enter a valid staff name.');
@@ -103,6 +121,34 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
 
     if (!newDepartment.trim()) {
       setFormError(lang === 'mr' ? 'कृपया विभाग प्रविष्ट करा.' : 'Please enter a department.');
+      return;
+    }
+
+    if (isStrictLiveMode) {
+      setIsBusy(true);
+      const res = await supabaseService.provisionStaffOnline({
+        villageId: village.id,
+        name: newName.trim(),
+        role: newRole,
+        department: newDepartment.trim()
+      });
+      setIsBusy(false);
+      if (res.error) {
+        setFormError(res.error);
+        return;
+      }
+      if (res.staff && res.temporaryPasscode) {
+        setShowAddModal(false);
+        setNewName('');
+        setNewDepartment('');
+        await reloadData();
+        setOneTimePasscodeModal({
+          staffName: res.staff.name,
+          staffId: res.staff.staffId || res.staff.id,
+          passcode: res.temporaryPasscode,
+          isReset: false
+        });
+      }
       return;
     }
 
@@ -122,7 +168,7 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
       setShowAddModal(false);
       setNewName('');
       setNewDepartment('');
-      reloadData();
+      void reloadData();
       // Show temporary passcode once
       setOneTimePasscodeModal({
         staffName: res.staff.name,
@@ -137,17 +183,23 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
   const openEditModal = (staff: StaffUser) => {
     setEditingStaff(staff);
     setEditName(staff.name);
-    setEditRole(staff.role);
+    const mappedRole = (staff.role === 'panchayat_admin' || staff.role === 'admin')
+      ? 'panchayat_admin'
+      : staff.role === 'water_manager'
+        ? 'water_manager'
+        : 'panchayat_staff';
+    setEditRole(mappedRole);
     setEditDepartment(staff.department);
     setShowRoleChangeWarning(false);
     setFormError(null);
   };
 
   // Handle Update Staff
-  const handleUpdateStaff = (e: React.FormEvent) => {
+  const handleUpdateStaff = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingStaff) return;
     setFormError(null);
+    setActionError(null);
 
     if (!editName.trim()) {
       setFormError(lang === 'mr' ? 'कृपया नाव प्रविष्ट करा.' : 'Please enter a name.');
@@ -157,6 +209,25 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
     // If role changed and warning not confirmed yet
     if (editRole !== editingStaff.role && !showRoleChangeWarning) {
       setShowRoleChangeWarning(true);
+      return;
+    }
+
+    if (isStrictLiveMode) {
+      setIsBusy(true);
+      const res = await supabaseService.updateStaffOnline({
+        villageId: village.id,
+        targetId: editingStaff.staffId || editingStaff.id,
+        name: editName.trim(),
+        role: editRole,
+        department: editDepartment.trim()
+      });
+      setIsBusy(false);
+      if (res.error) {
+        setFormError(res.error);
+        return;
+      }
+      setEditingStaff(null);
+      await reloadData();
       return;
     }
 
@@ -172,37 +243,84 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
     }
 
     setEditingStaff(null);
-    reloadData();
+    void reloadData();
   };
 
   // Handle Deactivate / Activate
-  const handleToggleActive = (staff: StaffUser) => {
+  const handleToggleActive = async (staff: StaffUser) => {
+    setActionError(null);
     const isActivating = staff.isActive === false;
+    if (isStrictLiveMode) {
+      setIsBusy(true);
+      const role = (staff.role === 'panchayat_admin' || staff.role === 'admin')
+        ? 'panchayat_admin'
+        : staff.role === 'water_manager'
+          ? 'water_manager'
+          : 'panchayat_staff';
+      const res = await supabaseService.updateStaffOnline({
+        villageId: village.id,
+        targetId: staff.staffId || staff.id,
+        name: staff.name,
+        role,
+        department: staff.department,
+        isActive: isActivating
+      });
+      setIsBusy(false);
+      if (res.error) {
+        setActionError(res.error);
+        return;
+      }
+      setDeactivatingStaff(null);
+      await reloadData();
+      return;
+    }
+
     const res = storage.setStaffStatus(currentStaff, staff.id, isActivating);
     if (res.error) {
-      alert(res.error);
+      setActionError(res.error);
       return;
     }
     setDeactivatingStaff(null);
-    reloadData();
+    void reloadData();
   };
 
   // Handle Reset Passcode
-  const handleResetPasscode = (staff: StaffUser) => {
+  const handleResetPasscode = async (staff: StaffUser) => {
+    setActionError(null);
     const confirmPrompt = lang === 'mr'
       ? `कर्मचारी ${staff.name} चा सुरक्षा पासकोड रीसेट करायचा आहे का? नवीन तात्पुरता पासकोड तयार केला जाईल.`
       : `Reset security passcode for ${staff.name}? A new one-time temporary passcode will be generated.`;
 
     if (!window.confirm(confirmPrompt)) return;
 
+    if (isStrictLiveMode) {
+      setIsBusy(true);
+      const res = await supabaseService.resetStaffPasscodeOnline(village.id, staff.staffId || staff.id);
+      setIsBusy(false);
+      if (res.error) {
+        setActionError(res.error);
+        return;
+      }
+      if (res.temporaryPasscode) {
+        await reloadData();
+        setOneTimePasscodeModal({
+          staffName: staff.name,
+          staffId: staff.staffId || staff.id,
+          passcode: res.temporaryPasscode,
+          isReset: true
+        });
+      }
+      return;
+    }
+
     const res = storage.resetStaffPasscode(currentStaff, staff.id);
     if (res.error) {
-      alert(res.error);
+      setActionError(res.error);
       return;
     }
 
     if (res.temporaryPasscode) {
-      reloadData();
+      void reloadData();
       setOneTimePasscodeModal({
         staffName: staff.name,
         staffId: staff.staffId || staff.id,
@@ -283,6 +401,17 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Inline Action Error Banner */}
+      {actionError && (
+        <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+            <span>{actionError}</span>
+          </div>
+          <button type="button" onClick={() => setActionError(null)} className="text-red-500 font-bold cursor-pointer">✕</button>
+        </div>
+      )}
 
       {/* Action and Filter Bar */}
       <div className="card-tactile p-3.5 space-y-3">
@@ -418,12 +547,12 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
                       <button
                         onClick={() => {
                           if (isSelf) {
-                            alert(t.cannotDeactivateSelf);
+                            setActionError(t.cannotDeactivateSelf);
                             return;
                           }
                           setDeactivatingStaff(staff);
                         }}
-                        disabled={isSelf}
+                        disabled={Boolean(isSelf)}
                         className={`p-2 rounded-lg border text-xs flex items-center gap-1 transition-colors ${
                           isSelf 
                             ? 'opacity-40 cursor-not-allowed bg-slate-50 text-slate-400 border-slate-200' 
@@ -533,7 +662,7 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {t.staffRole} *
+                  {t.staffRoleLabel} *
                 </label>
                 <select
                   value={newRole}
@@ -571,7 +700,9 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
                   <span>सुरक्षा नियम (Security Policy)</span>
                 </div>
                 <p>
-                  खाते तयार होताच एक अद्वितीय कर्मचारी आयडी आणि तात्पुरता ६-अंकी पासकोड तयार होईल. तो सुरक्षितपणे कर्मचाऱ्यास द्या.
+                  {lang === 'mr'
+                    ? 'खाते तयार होताच एक अद्वितीय कर्मचारी आयडी आणि तात्पुरता सुरक्षा पासकोड तयार होईल. तो सुरक्षितपणे कर्मचाऱ्यास द्या.'
+                    : 'A unique Staff ID and one-time temporary passcode will be generated securely.'}
                 </p>
               </div>
 
@@ -585,9 +716,10 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-[#0F3822] hover:bg-[#165634] text-amber-300 cursor-pointer shadow-sm"
+                  disabled={isBusy}
+                  className="px-5 py-2 rounded-xl text-xs font-bold bg-[#0F3822] hover:bg-[#165634] text-amber-300 cursor-pointer shadow-sm disabled:opacity-60"
                 >
-                  {t.addNewStaffBtn}
+                  {isBusy ? '...' : t.addNewStaffBtn}
                 </button>
               </div>
             </form>
@@ -635,7 +767,7 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  {t.staffRole} *
+                  {t.staffRoleLabel} *
                 </label>
                 <select
                   value={editRole}
@@ -760,7 +892,7 @@ export const StaffManagement: React.FC<StaffManagementProps> = ({
               <div className="text-xs text-slate-600 font-medium">
                 {oneTimePasscodeModal.staffName} ({oneTimePasscodeModal.staffId})
               </div>
-              <div className="font-mono text-3xl font-black text-slate-900 tracking-widest bg-white py-2 px-4 rounded-xl border border-amber-200 inline-block shadow-inner">
+              <div className="font-mono text-xl sm:text-2xl break-all font-black text-slate-900 tracking-wider bg-white py-2 px-4 rounded-xl border border-amber-200 inline-block shadow-inner">
                 {oneTimePasscodeModal.passcode}
               </div>
               <div className="text-[11px] text-amber-800 font-semibold">

@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { VillageUpdate, Language, Village, StaffUser } from '../../types';
 import { translations } from '../../i18n/translations';
-import { isSupabaseConfigured } from '../../services/supabaseClient';
+import { isStrictLiveMode, isSupabaseConfigured } from '../../services/supabaseClient';
 import { 
   ArrowLeft, 
   Droplets, 
@@ -122,6 +122,8 @@ export const VillageUpdatesPage: React.FC<VillageUpdatesPageProps> = ({
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <button
+            type="button"
+            aria-label={t.backToHomeBtn}
             onClick={onBack}
             className="p-2 rounded-xl bg-white border border-slate-200 text-[#0F3822] hover:bg-slate-50 transition-colors cursor-pointer"
           >
@@ -133,7 +135,7 @@ export const VillageUpdatesPage: React.FC<VillageUpdatesPageProps> = ({
             </h1>
             <p className="text-[11px] text-slate-500">
               {village.nameMr} • {lang === 'mr' ? 'ताज्या घडामोडी व पाणी वेळापत्रक' : lang === 'hi' ? 'नवीनतम अपडेट व जलापूर्ति समय सारिणी' : 'Latest Village & Water Supply Updates'}
-              {!isSupabaseConfigured && (
+              {!isStrictLiveMode && (
                 <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
                   {t.sampleNotice}
                 </span>
@@ -300,7 +302,7 @@ export const VillageUpdatesPage: React.FC<VillageUpdatesPageProps> = ({
                 <div className="pt-1 text-[10px] text-slate-400 flex items-center justify-between">
                   <span>जारीकर्ता: <strong>{update.authorName}</strong> ({update.authorRole})</span>
                   <span className="flex items-center gap-1">
-                    {isSupabaseConfigured ? (
+                    {isStrictLiveMode && isSupabaseConfigured ? (
                       <span className="text-emerald-700 font-semibold flex items-center gap-1">
                         <ShieldCheck className="w-3 h-3 text-emerald-600" /> {t.verifiedPanchayat}
                       </span>

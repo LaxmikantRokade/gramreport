@@ -48,6 +48,7 @@ export const WardManagement: React.FC<WardManagementProps> = ({
     stats: { residentCount: number; complaintCount: number };
   } | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Add Form
   const [newCode, setNewCode] = useState('');
@@ -165,9 +166,10 @@ export const WardManagement: React.FC<WardManagementProps> = ({
 
   // Handle Toggle Active
   const handleToggleActive = (ward: WardArea, activate: boolean) => {
+    setActionError(null);
     const res = storage.setWardStatus(currentStaff, ward.id, activate);
     if (res.error) {
-      alert(res.error);
+      setActionError(res.error);
       return;
     }
     setDeactivatingWard(null);
@@ -218,6 +220,12 @@ export const WardManagement: React.FC<WardManagementProps> = ({
       </div>
 
       {/* Preservation Rule Alert Banner */}
+      {actionError && (
+        <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-bold flex items-center justify-between gap-2">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError(null)} className="text-red-600 cursor-pointer">✕</button>
+        </div>
+      )}
       <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl flex items-start gap-2.5 text-xs text-emerald-900 shadow-2xs">
         <Info className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
         <p className="leading-relaxed">

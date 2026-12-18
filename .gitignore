@@ -2,6 +2,16 @@ node_modules
 dist
 dist-ssr
 *.local
-.env
-.env.local
 .DS_Store
+
+# Environment files — never commit real values.
+# Only the template is tracked. This covers .env, .env.local,
+# .env.development.local, .env.staging, .env.production, etc.
+.env
+.env.*
+!.env.example
+.vercel
+.env*
+.opencode/
+supabase/.temp/
+

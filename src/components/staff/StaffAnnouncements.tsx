@@ -41,11 +41,13 @@ export const StaffAnnouncements: React.FC<StaffAnnouncementsProps> = ({
   const [contactNameMr, setContactNameMr] = useState('');
   const [contactPhone, setContactPhone] = useState('');
   const [contactHours, setContactHours] = useState('२४ तास (24x7)');
+  const [formError, setFormError] = useState<string | null>(null);
 
   const handleCreateAnnouncement = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     if (!newTitleMr || !newContentMr) {
-      alert('कृपया शीर्षक आणि मजकूर भरा.');
+      setFormError('कृपया शीर्षक आणि मजकूर भरा.');
       return;
     }
 
@@ -75,8 +77,9 @@ export const StaffAnnouncements: React.FC<StaffAnnouncementsProps> = ({
 
   const handleCreateEmergencyContact = (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError(null);
     if (!contactNameMr || !contactPhone) {
-      alert('कृपया नाव आणि फोन नंबर प्रविष्ट करा.');
+      setFormError('कृपया नाव आणि फोन नंबर प्रविष्ट करा.');
       return;
     }
 
@@ -114,6 +117,13 @@ export const StaffAnnouncements: React.FC<StaffAnnouncementsProps> = ({
           {staffUser.name.split(' ')[0]} (अधिकृत)
         </span>
       </div>
+
+      {formError && (
+        <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-bold flex items-center justify-between gap-2">
+          <span>{formError}</span>
+          <button type="button" onClick={() => setFormError(null)} className="text-red-600 cursor-pointer">✕</button>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex items-center gap-2 p-1 rounded-xl bg-slate-200/60 text-xs font-bold">

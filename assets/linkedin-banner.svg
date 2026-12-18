@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1584" height="396" viewBox="0 0 1584 396" role="img" aria-label="Laxmikant Rokade — B.Tech IT 2028, Python, AI, Web">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1220"/>
+      <stop offset="55%" stop-color="#131C33"/>
+      <stop offset="100%" stop-color="#1E2A4A"/>
+    </linearGradient>
+
+    <radialGradient id="glow" cx="0.34" cy="0.5" r="0.55">
+      <stop offset="0%" stop-color="#4FD1C5" stop-opacity="0.22"/>
+      <stop offset="45%" stop-color="#3B82F6" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="arc" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4FD1C5" stop-opacity="0"/>
+      <stop offset="35%" stop-color="#4FD1C5" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#3B82F6" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="rule" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#4FD1C5"/>
+      <stop offset="100%" stop-color="#4FD1C5" stop-opacity="0"/>
+    </linearGradient>
+
+    <pattern id="circuit" width="88" height="88" patternUnits="userSpaceOnUse">
+      <g fill="none" stroke="#8FB4D9" stroke-width="1" opacity="0.5">
+        <path d="M0 22 H26 V0"/>
+        <path d="M62 88 V64 H88"/>
+        <path d="M0 66 H14 V88"/>
+      </g>
+      <g fill="#8FB4D9" opacity="0.55">
+        <circle cx="26" cy="22" r="1.8"/>
+        <circle cx="62" cy="64" r="1.8"/>
+        <circle cx="14" cy="66" r="1.8"/>
+      </g>
+    </pattern>
+
+    <clipPath id="frame">
+      <rect x="0" y="0" width="1584" height="396"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#frame)">
+    <rect width="1584" height="396" fill="url(#bg)"/>
+
+    <!-- subtle circuit texture, right-weighted -->
+    <rect x="620" y="0" width="964" height="396" fill="url(#circuit)" opacity="0.10"/>
+
+    <!-- soft teal glow, left third -->
+    <rect width="1584" height="396" fill="url(#glow)"/>
+
+    <!-- glow arc sweeping left to right edge -->
+    <path d="M-60 340 C 300 300, 520 120, 1120 96 S 1520 40, 1660 18"
+          fill="none" stroke="url(#arc)" stroke-width="2.5" stroke-linecap="round" opacity="0.75"/>
+    <path d="M-60 372 C 320 336, 560 170, 1160 148 S 1540 96, 1680 74"
+          fill="none" stroke="url(#arc)" stroke-width="1.2" stroke-linecap="round" opacity="0.35"/>
+
+    <!-- accent node on the arc -->
+    <circle cx="1042" cy="104" r="4.5" fill="#4FD1C5" opacity="0.9"/>
+    <circle cx="1042" cy="104" r="11" fill="none" stroke="#4FD1C5" stroke-width="1" opacity="0.35"/>
+
+    <!-- text block -->
+    <g font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+      <text x="127" y="176" font-size="62" font-weight="700" fill="#FFFFFF" letter-spacing="-1.2">Laxmikant Rokade</text>
+
+      <rect x="127" y="204" width="86" height="2.5" fill="url(#rule)" opacity="0.9"/>
+
+      <text x="127" y="252" font-size="21" font-weight="600" fill="#4FD1C5" letter-spacing="3.4">B.TECH IT '28  ·  PYTHON  ·  AI  ·  WEB</text>
+
+      <text x="127" y="294" font-size="19" font-weight="400" fill="#93A7C4" letter-spacing="0.2">Building AI tools for agriculture, sustainability &amp; education</text>
+    </g>
+
+    <!-- right-edge quiet geometry -->
+    <g opacity="0.10" fill="none" stroke="#FFFFFF" stroke-width="1">
+      <circle cx="1408" cy="318" r="64"/>
+      <circle cx="1408" cy="318" r="104"/>
+    </g>
+
+    <!-- inner hairline frame -->
+    <rect x="0.5" y="0.5" width="1583" height="395" fill="none" stroke="#FFFFFF" stroke-opacity="0.05"/>
+  </g>
+</svg>

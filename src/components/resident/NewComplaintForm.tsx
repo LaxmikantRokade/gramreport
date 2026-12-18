@@ -9,6 +9,11 @@ import {
 } from '../../types';
 import { translations } from '../../i18n/translations';
 import { storage } from '../../services/storage';
+import { submitComplaint } from '../../services/complaintAdapters';
+import { isStrictLiveMode, isSupabaseConfigured } from '../../services/supabaseClient';
+import { supabaseService } from '../../services/supabaseService';
+import { generateIdempotencyKey } from '../../services/ids';
+import { prepareImageForUpload } from '../../services/images';
 import { 
   Milestone, 
   Droplets, 
@@ -47,7 +52,13 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
   const t = translations[lang];
 
   // Form State
-  const activeWards = storage.getActiveWardNames(village.id, lang);
+  const [liveWards, setLiveWards] = useState<string[] | null>(null);
+  const demoActiveWards = isStrictLiveMode ? [] : storage.getActiveWardNames(village.id, lang);
+  const activeWards = isStrictLiveMode
+    ? liveWards !== null
+      ? liveWards
+      : village.wards || []
+    : demoActiveWards;
   const [category, setCategory] = useState<ComplaintCategory>('road');
   const [priority, setPriority] = useState<PriorityLevel>('normal');
   const [title, setTitle] = useState('');
@@ -71,11 +82,17 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
   const [draftSavedToast, setDraftSavedToast] = useState(false);
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+
+  // One key per form session. Retrying the same complaint (network error,
+  // double tap, offline replay) must reuse it so the server can deduplicate.
+  const idempotencyKeyRef = useRef<string>(generateIdempotencyKey('IDEM'));
 
   // Load existing draft if present
   useEffect(() => {
     const existingDraft = storage.getDraft();
     if (existingDraft) {
+      if (existingDraft.idempotencyKey) idempotencyKeyRef.current = existingDraft.idempotencyKey;
       if (existingDraft.category) setCategory(existingDraft.category);
       if (existingDraft.priority) setPriority(existingDraft.priority);
       if (existingDraft.title) setTitle(existingDraft.title);
@@ -93,6 +110,29 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
     }
   }, []);
 
+  // Load Admin-managed active wards from Supabase when configured
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    supabaseService.fetchActiveWards(village.id).then((wards) => {
+      if (cancelled || !wards) return;
+      const names = wards.map((w) =>
+        lang === 'mr'
+          ? w.fullNameMr
+          : lang === 'hi'
+          ? w.fullNameHi || w.fullNameMr
+          : w.fullNameEn || w.fullNameMr
+      );
+      setLiveWards(names);
+      if (names.length > 0 && (!ward || !names.includes(ward))) {
+        setWard(names[0]);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [village.id, lang]);
+
   // Category Configuration
   const categoryTiles: Array<{ id: ComplaintCategory; icon: any; color: string }> = [
     { id: 'road', icon: Milestone, color: 'text-emerald-700 bg-emerald-50' },
@@ -105,8 +145,10 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
 
   // Save Draft
   const handleSaveDraft = () => {
+    const currentResident = storage.getCurrentResident();
     const draft: ComplaintDraft = {
       id: `draft-${Date.now()}`,
+      villageId: village.id,
       category,
       priority,
       title,
@@ -121,6 +163,10 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
         villageName: village.id
       } : undefined,
       photoDataUrl: photoUrl || undefined,
+      reporterId: currentResident?.authUid,
+      reporterName: currentResident?.name,
+      reporterPhone: currentResident?.phone,
+      idempotencyKey: idempotencyKeyRef.current,
       lastSaved: new Date().toISOString()
     };
     storage.saveDraft(draft);
@@ -129,7 +175,7 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
   };
 
   // Validate and process selected image file locally without uploading before submission
-  const processSelectedFile = (file: File) => {
+  const processSelectedFile = async (file: File) => {
     setPhotoError(null);
 
     // 1. Validate file size (max 5MB)
@@ -149,17 +195,22 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
       return;
     }
 
-    // 3. Read locally for preview and draft (Do not upload to server until submit)
     setSelectedPhotoFile(file);
-    const reader = new FileReader();
-    reader.onerror = () => {
-      setPhotoError(t.cameraFallbackNotice);
-    };
-    reader.onload = (event) => {
-      setPhotoUrl(event.target?.result as string);
-      setPhotoError(null);
-    };
-    reader.readAsDataURL(file);
+
+    // 3. Downscale/re-encode for preview, offline storage and guest upload.
+    //    A raw phone photo is too large for localStorage and for the Edge
+    //    Function request limit once base64-encoded.
+    const prepared = await prepareImageForUpload(file);
+    if (!prepared.ok) {
+      setSelectedPhotoFile(null);
+      setPhotoError(
+        prepared.error === 'too_large' ? t.errPhotoSize : t.errPhotoType
+      );
+      return;
+    }
+
+    setPhotoUrl(prepared.image.dataUrl);
+    setPhotoError(null);
   };
 
   // Separate actions: Camera vs Gallery
@@ -218,6 +269,8 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
   // Validation & Submission
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSubmitting) return;
+    setSubmitError(null);
     const errors: Record<string, string> = {};
 
     if (!category) errors.category = t.valCategoryRequired;
@@ -231,6 +284,9 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
     }
 
     setIsSubmitting(true);
+
+    const currentResident = storage.getCurrentResident();
+    const idempotencyKey = idempotencyKeyRef.current;
 
     const complaintData = {
       villageId: village.id,
@@ -249,85 +305,152 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
       } : undefined,
       photoFile: selectedPhotoFile || undefined,
       photoUrl: photoUrl || undefined,
-      photoDataUrl: photoUrl || undefined
+      photoDataUrl: photoUrl || undefined,
+      reporterId: currentResident?.authUid,
+      reporterName: currentResident?.name,
+      reporterPhone: currentResident?.phone,
+      idempotencyKey
     };
 
-    if (!isOnline) {
-      // Offline handling: Queue locally with idempotency key
-      const offlineId = `queue-${Date.now()}`;
+    // A queued complaint has no server reference or tracking token yet.
+    // Showing a fabricated `OFFLINE-1234` token would be misleading.
+    const buildQueuedComplaint = (): Complaint => ({
+      id: 'QUEUED-LOCAL',
+      trackingToken: '',
+      idempotencyKey,
+      reporterId: currentResident?.authUid || 'guest',
+      reporterName: currentResident?.name,
+      reporterPhone: currentResident?.phone,
+      villageId: village.id,
+      category,
+      priority,
+      title: title.trim(),
+      description: description.trim(),
+      ward,
+      landmark: landmark.trim() || locationName,
+      status: 'submitted',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      publicUpdates: [],
+      events: []
+    });
+
+    const queueForLater = () => {
       const offlineDraft: ComplaintDraft = {
-        id: offlineId,
+        id: `queue-${Date.now()}`,
         ...complaintData,
         photoDataUrl: photoUrl || undefined,
         lastSaved: new Date().toISOString(),
         isQueuedOffline: true,
-        idempotencyKey: `IDEM-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`
+        idempotencyKey
       };
-      storage.queueOfflineComplaint(offlineDraft);
-      setIsSubmitting(false);
+      return storage.queueOfflineComplaint(offlineDraft);
+    };
 
-      // Dummy placeholder complaint object for offline confirmation screen
-      const dummyOfflineComplaint: Complaint = {
-        id: '#OFFLINE-QUEUED',
-        trackingToken: `OFFLINE-${Date.now().toString().slice(-4)}`,
-        reporterId: 'resident-demo-current',
-        villageId: village.id,
-        category,
-        priority,
-        title: title.trim(),
-        description: description.trim(),
-        ward,
-        landmark: locationName,
-        status: 'submitted',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        publicUpdates: [],
-        events: []
-      };
-      onSuccess(dummyOfflineComplaint, true);
-    } else {
-      // Online submission via dual-mode storage (Supabase PostgreSQL / local fallback)
-      storage.createComplaintAsync(complaintData)
-        .then((result) => {
-          setIsSubmitting(false);
-          if (result.complaint) {
-            onSuccess(result.complaint, false);
-          } else if (result.error) {
-            // If online submission failed, safely queue offline so user data is not lost
-            const fallbackDraft: ComplaintDraft = {
-              id: `queue-${Date.now()}`,
-              ...complaintData,
-              photoDataUrl: photoUrl || undefined,
-              lastSaved: new Date().toISOString(),
-              isQueuedOffline: true,
-              idempotencyKey: `IDEM-${Date.now()}`
-            };
-            storage.queueOfflineComplaint(fallbackDraft);
-            alert(lang === 'mr' ? 'सर्व्हर त्रुटी: तक्रार ऑफलाइन रांगेत सेव्ह केली आहे.' : `Server error: Saved to offline queue (${result.error})`);
-            onSuccess({
-              id: '#OFFLINE-FALLBACK',
-              trackingToken: `OFFLINE-${Date.now().toString().slice(-4)}`,
-              reporterId: 'resident-demo-current',
-              villageId: village.id,
-              category,
-              priority,
-              title: title.trim(),
-              description: description.trim(),
-              ward,
-              landmark: locationName,
-              status: 'submitted',
-              createdAt: new Date().toISOString(),
-              updatedAt: new Date().toISOString(),
-              publicUpdates: [],
-              events: []
-            }, true);
-          }
-        })
-        .catch((err) => {
-          setIsSubmitting(false);
-          alert('Submission error: ' + err.message);
-        });
+    const storageFullMessage =
+      lang === 'mr'
+        ? 'फोनची साठवण क्षमता भरली आहे. कृपया काही जुनी तक्रार/फोटो काढून पुन्हा प्रयत्न करा. आपला मजकूर अजूनही या फॉर्ममध्ये सुरक्षित आहे.'
+        : lang === 'hi'
+        ? 'फ़ोन का स्टोरेज भर गया है। कृपया कुछ पुरानी शिकायत/फ़ोटो हटाकर फिर प्रयास करें। आपका टेक्स्ट अभी भी इस फ़ॉर्म में सुरक्षित है।'
+        : 'Device storage is full. Remove an old draft/photo and try again. Your text is still in this form.';
+
+    if (!isOnline) {
+      const queued = queueForLater();
+      setIsSubmitting(false);
+      if (!queued.queued) {
+        setSubmitError(storageFullMessage);
+        return;
+      }
+      onSuccess(buildQueuedComplaint(), true);
+      return;
     }
+
+    // Online submission via typed backend adapter (never silently falls back to demo in live mode)
+    submitComplaint(complaintData)
+      .then((result) => {
+        setIsSubmitting(false);
+        if (result.status === 'SUBMITTED') {
+          onSuccess(result.complaint, false);
+          return;
+        }
+
+        // Non-retryable / unconfigured errors must NOT be queued offline as pending retries.
+        if (result.status === 'NOT_CONFIGURED') {
+          const notConfiguredMessages: Record<string, { mr: string; hi: string; en: string }> = {
+            GUEST_ENDPOINT_NOT_DEPLOYED: {
+              mr: 'अतिथी तक्रार सेवा अद्याप सर्व्हरवर उपलब्ध नाही. कृपया पंचायतशी संपर्क साधा.',
+              hi: 'अतिथि शिकायत सेवा अभी सर्वर पर उपलब्ध नहीं है। कृपया पंचायत से संपर्क करें।',
+              en: 'Guest submission is not available on the server yet. Please contact the Panchayat.'
+            },
+            BACKEND_NOT_CONFIGURED: {
+              mr: 'थेट सर्व्हर कॉन्फिगरेशन अपूर्ण आहे (NOT_CONFIGURED). डेमो मोडमध्ये स्विच केलेले नाही.',
+              hi: 'लाइव सर्वर कॉन्फ़िगरेशन अधूरा है (NOT_CONFIGURED)। डेमो मोड पर स्विच नहीं किया गया है।',
+              en: 'Live backend is not configured (NOT_CONFIGURED). Demo fallback is disabled.'
+            },
+            INVALID_DATA_SOURCE: {
+              mr: 'अवैध डेटा स्रोत सेटिंग (VITE_DATA_SOURCE). कृपया व्यवस्थापकाशी संपर्क साधा.',
+              hi: 'अमान्य डेटा स्रोत सेटिंग (VITE_DATA_SOURCE)। कृपया व्यवस्थापक से संपर्क करें।',
+              en: 'Invalid data source configuration (VITE_DATA_SOURCE). Please contact the administrator.'
+            }
+          };
+          const chosen = notConfiguredMessages[result.code] || notConfiguredMessages.BACKEND_NOT_CONFIGURED;
+          setSubmitError(chosen[lang] || chosen.en);
+          return;
+        }
+
+        const nonRetryableMessages: Partial<Record<typeof result.status, { mr: string; hi: string; en: string }>> = {
+          VALIDATION_ERROR: {
+            mr: 'तक्रारीतील काही माहिती अयोग्य आहे. कृपया तपशील तपासून पुन्हा प्रयत्न करा.',
+            hi: 'शिकायत की कुछ जानकारी अमान्य है। कृपया विवरण जांचकर पुनः प्रयास करें।',
+            en: 'Some complaint details are invalid. Please review them and try again.'
+          },
+          RATE_LIMITED: {
+            mr: 'खूप जास्त तक्रारी पाठवल्या गेल्या. कृपया काही मिनिटांनी पुन्हा प्रयत्न करा.',
+            hi: 'बहुत अधिक शिकायतें भेजी गईं। कृपया कुछ मिनटों बाद पुनः प्रयास करें।',
+            en: 'Too many submissions. Please wait a few minutes and try again.'
+          },
+          IDEMPOTENCY_CONFLICT: {
+            mr: 'ही तक्रार आधीच नोंदवली गेली आहे. कृपया तक्रार ट्रॅक करा.',
+            hi: 'यह शिकायत पहले ही दर्ज है। कृपया शिकायत ट्रैक करें।',
+            en: 'This complaint was already submitted. Please use tracking instead.'
+          }
+        };
+        const nonRetryable = nonRetryableMessages[result.status];
+        if (nonRetryable) {
+          setSubmitError(nonRetryable[lang] || nonRetryable.en);
+          return;
+        }
+
+        // Never drop user input on a transient server/network failure: queue it and let
+        // the offline sync retry with the same idempotency key.
+        const queued = queueForLater();
+        if (!queued.queued) {
+          setSubmitError(storageFullMessage);
+          return;
+        }
+        setSubmitError(
+          lang === 'mr'
+            ? 'सर्व्हर त्रुटी: तक्रार ऑफलाइन रांगेत सुरक्षित सेव्ह केली आहे. इंटरनेट परत आल्यावर आपोआप पाठवली जाईल.'
+            : lang === 'hi'
+            ? 'सर्वर त्रुटि: शिकायत ऑफ़लाइन कतार में सुरक्षित सहेजी गई है। इंटरनेट लौटने पर स्वतः भेज दी जाएगी।'
+            : 'Server error: the complaint was saved to the offline queue and will retry automatically.'
+        );
+        onSuccess(buildQueuedComplaint(), true);
+      })
+      .catch((err) => {
+        setIsSubmitting(false);
+        const queued = queueForLater();
+        if (!queued.queued) {
+          setSubmitError(storageFullMessage);
+          return;
+        }
+        setSubmitError(
+          lang === 'mr'
+            ? `तक्रार ऑफलाइन रांगेत सेव्ह झाली (${err?.message || 'network error'}).`
+            : `Complaint saved to the offline queue (${err?.message || 'network error'}).`
+        );
+        onSuccess(buildQueuedComplaint(), true);
+      });
   };
 
   return (
@@ -433,12 +556,15 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
         {/* 3. Title & Description */}
         <div className="card-tactile p-4 space-y-3">
           <div>
-            <label className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-1.5">
+            <label htmlFor="complaint-title" className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-1.5">
               {t.titleLabel} <span className="text-red-500">*</span>
             </label>
             <input
+              id="complaint-title"
               type="text"
               value={title}
+              aria-invalid={Boolean(validationErrors.title)}
+              aria-describedby={validationErrors.title ? 'complaint-title-error' : undefined}
               onChange={(e) => {
                 setTitle(e.target.value);
                 if (validationErrors.title) setValidationErrors(prev => ({ ...prev, title: '' }));
@@ -449,7 +575,7 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
               }`}
             />
             {validationErrors.title && (
-              <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+              <p id="complaint-title-error" role="alert" className="text-xs text-red-600 mt-1 flex items-center gap-1">
                 <AlertCircle className="w-3.5 h-3.5" />
                 {validationErrors.title}
               </p>
@@ -457,12 +583,15 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-1.5">
+            <label htmlFor="complaint-description" className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-1.5">
               {t.descLabel} <span className="text-red-500">*</span>
             </label>
             <textarea
+              id="complaint-description"
               rows={3}
               value={description}
+              aria-invalid={Boolean(validationErrors.desc)}
+              aria-describedby={validationErrors.desc ? 'complaint-description-error' : undefined}
               onChange={(e) => {
                 setDescription(e.target.value);
                 if (validationErrors.desc) setValidationErrors(prev => ({ ...prev, desc: '' }));
@@ -473,7 +602,7 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
               }`}
             />
             {validationErrors.desc && (
-              <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+              <p id="complaint-description-error" role="alert" className="text-xs text-red-600 mt-1 flex items-center gap-1">
                 <AlertCircle className="w-3.5 h-3.5" />
                 {validationErrors.desc}
               </p>
@@ -483,11 +612,12 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
           {/* Ward Selector */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
             <div>
-              <label className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-1.5">
+              <label htmlFor="complaint-ward" className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-1.5">
                 {t.wardLabel} <span className="text-red-500">*</span>
               </label>
               {activeWards.length > 0 ? (
                 <select
+                  id="complaint-ward"
                   value={ward}
                   onChange={(e) => setWard(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 bg-[#FDFCFB] focus:outline-none focus:ring-2 focus:ring-[#1E834B]"
@@ -503,17 +633,17 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
               )}
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-1.5">
+              <label htmlFor="complaint-landmark" className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-1.5">
                 {t.landmarkLabel}
               </label>
               <input
+                id="complaint-landmark"
                 type="text"
                 value={landmark}
                 onChange={(e) => setLandmark(e.target.value)}
                 placeholder={t.landmarkPlaceholder}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 bg-[#FDFCFB] focus:outline-none focus:ring-2 focus:ring-[#1E834B]"
-              >
-              </input>
+              />
             </div>
           </div>
         </div>
@@ -689,33 +819,35 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
                 </span>
               </div>
 
-              {/* Sample Photo Presets for Quick Testing in Simulator */}
-              <div className="flex items-center gap-2 pt-1 overflow-x-auto pb-1">
-                <span className="text-[10px] font-bold text-slate-500 shrink-0">
-                  {lang === 'mr' ? 'नमुना फोटो:' : lang === 'hi' ? 'नमूना फोटो:' : 'Sample Presets:'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setPresetPhoto('https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=800&q=80')}
-                  className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-700 font-medium shrink-0 cursor-pointer"
-                >
-                  {t.categories.road}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPresetPhoto('https://images.unsplash.com/photo-1541888946425-d0fbb186f5f7?auto=format&fit=crop&w=800&q=80')}
-                  className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-700 font-medium shrink-0 cursor-pointer"
-                >
-                  {t.categories.water}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPresetPhoto('https://images.unsplash.com/photo-1509114397022-ed747cca3f65?auto=format&fit=crop&w=800&q=80')}
-                  className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-700 font-medium shrink-0 cursor-pointer"
-                >
-                  {t.categories.electricity}
-                </button>
-              </div>
+              {/* Sample Photo Presets for Quick Testing in Demo Mode only */}
+              {!isStrictLiveMode && (
+                <div className="flex items-center gap-2 pt-1 overflow-x-auto pb-1">
+                  <span className="text-[10px] font-bold text-slate-500 shrink-0">
+                    {lang === 'mr' ? 'नमुना फोटो:' : lang === 'hi' ? 'नमूना फोटो:' : 'Sample Presets:'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPresetPhoto('https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=800&q=80')}
+                    className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-700 font-medium shrink-0 cursor-pointer"
+                  >
+                    {t.categories.road}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPresetPhoto('https://images.unsplash.com/photo-1541888946425-d0fbb186f5f7?auto=format&fit=crop&w=800&q=80')}
+                    className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-700 font-medium shrink-0 cursor-pointer"
+                  >
+                    {t.categories.water}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPresetPhoto('https://images.unsplash.com/photo-1509114397022-ed747cca3f65?auto=format&fit=crop&w=800&q=80')}
+                    className="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-[10px] text-slate-700 font-medium shrink-0 cursor-pointer"
+                  >
+                    {t.categories.electricity}
+                  </button>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -784,7 +916,13 @@ export const NewComplaintForm: React.FC<NewComplaintFormProps> = ({
         )}
 
         {/* 7. Action Button: Submit Complaint */}
-        <div className="pt-2">
+        <div className="pt-2 space-y-2">
+          {submitError && (
+            <div role="alert" className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <span>{submitError}</span>
+            </div>
+          )}
           <button
             type="submit"
             disabled={isSubmitting}

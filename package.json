@@ -7,21 +7,34 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "env:check:development": "node scripts/check-env.mjs development",
+    "env:check:staging": "node scripts/check-env.mjs staging",
+    "env:check:production": "node scripts/check-env.mjs production",
+    "build:staging": "node scripts/check-env.mjs staging && vite build --mode staging",
+    "build:production": "node scripts/check-env.mjs production && vite build --mode production",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "autoprefixer": "^10.6.2",
+    "jsdom": "^26.1.0",
     "postcss": "^8.5.32",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.3.7"
+    "vite": "^8.3.7",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",

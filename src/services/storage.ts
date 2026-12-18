@@ -18,8 +18,33 @@ import type {
   WaterScheduleStatus,
   WaterScheduleChangeAudit
 } from '../types/index.ts';
-import { isSupabaseConfigured } from './supabaseClient.ts';
+import { isSupabaseConfigured, isStrictLiveMode } from './supabaseClient.ts';
 import { supabaseService } from './supabaseService.ts';
+import { generateIdempotencyKey, generateTrackingToken } from './ids.ts';
+
+/**
+ * Convert a queued data-URL photo back into a File so live submissions do not
+ * silently lose the photo when replaying the offline queue.
+ */
+export function dataUrlToFile(dataUrl: string, fileName = 'complaint-photo.jpg'): File | undefined {
+  if (!dataUrl.startsWith('data:')) return undefined;
+  const match = dataUrl.match(/^data:([^;,]+)?(;base64)?,(.*)$/);
+  if (!match) return undefined;
+
+  const mime = match[1] || 'image/jpeg';
+  const isBase64 = Boolean(match[2]);
+  const payload = match[3] || '';
+
+  try {
+    const binary = isBase64 ? atob(payload) : decodeURIComponent(payload);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const extension = mime.split('/')[1]?.replace('jpeg', 'jpg') || 'jpg';
+    return new File([bytes], `${fileName.replace(/\.[^.]+$/, '')}.${extension}`, { type: mime });
+  } catch {
+    return undefined;
+  }
+}
 
 export const DEMO_VILLAGES: Village[] = [
   {
@@ -722,6 +747,7 @@ const INITIAL_VILLAGE_UPDATES: VillageUpdate[] = [
 // Local Storage Keys
 const STORAGE_KEYS = {
   COMPLAINTS: 'gramreport_complaints_v1',
+  LIVE_COMPLAINTS: 'gramreport_live_complaints_cache_v1',
   DRAFTS: 'gramreport_drafts_v1',
   ANNOUNCEMENTS: 'gramreport_announcements_v1',
   EMERGENCY: 'gramreport_emergency_v1',
@@ -746,8 +772,16 @@ class StorageService {
     this.init();
   }
 
+  private get complaintCacheKey(): string {
+    return isStrictLiveMode ? STORAGE_KEYS.LIVE_COMPLAINTS : STORAGE_KEYS.COMPLAINTS;
+  }
+
   private init() {
     if (typeof localStorage === 'undefined') return;
+    // Strict mode separation: never seed demo complaints, demo accounts or
+    // auto-login a demo resident when explicit live mode (`VITE_DATA_SOURCE=supabase`) is active.
+    if (isStrictLiveMode) return;
+
     if (!localStorage.getItem(STORAGE_KEYS.VILLAGES)) {
       localStorage.setItem(STORAGE_KEYS.VILLAGES, JSON.stringify(DEMO_VILLAGES));
     }
@@ -775,26 +809,73 @@ class StorageService {
     if (!localStorage.getItem(STORAGE_KEYS.WARDS)) {
       localStorage.setItem(STORAGE_KEYS.WARDS, JSON.stringify(INITIAL_WARDS));
     }
-    // Default demo resident session for seamless out-of-the-box exploration
+    // Default demo resident session for seamless out-of-the-box exploration.
+    // Never seed the session blob with the account passcode.
     if (!localStorage.getItem(STORAGE_KEYS.CURRENT_RESIDENT)) {
-      localStorage.setItem(STORAGE_KEYS.CURRENT_RESIDENT, JSON.stringify(INITIAL_RESIDENT_ACCOUNTS[0]));
+      this.loginResidentSession(INITIAL_RESIDENT_ACCOUNTS[0]);
     }
   }
 
   // Complaints
   getAllComplaints(): Complaint[] {
     try {
-      const data = localStorage.getItem(STORAGE_KEYS.COMPLAINTS);
-      return data ? JSON.parse(data) : INITIAL_COMPLAINTS;
+      const data = localStorage.getItem(this.complaintCacheKey);
+      if (data) return JSON.parse(data);
+      return isStrictLiveMode ? [] : INITIAL_COMPLAINTS;
     } catch {
-      return INITIAL_COMPLAINTS;
+      return isStrictLiveMode ? [] : INITIAL_COMPLAINTS;
+    }
+  }
+
+  /**
+   * Upsert a confirmed complaint into the active mode's local cache without
+   * creating duplicates. Always keys by server-confirmed `id` and `idempotencyKey`.
+   */
+  upsertComplaintInCache(complaint: Complaint): void {
+    if (typeof localStorage === 'undefined' || !complaint?.id) return;
+    const complaints = this.getAllComplaints();
+    const filtered = complaints.filter(
+      (c) =>
+        c.id !== complaint.id &&
+        !(complaint.idempotencyKey && c.idempotencyKey === complaint.idempotencyKey)
+    );
+    const updated = [complaint, ...filtered];
+    try {
+      localStorage.setItem(this.complaintCacheKey, JSON.stringify(updated));
+    } catch {
+      // If a base64 photo exceeds localStorage quota, drop only the cached
+      // data URL while keeping the server-confirmed ID and tracking token.
+      const trimmed = updated.map((c) =>
+        c.id === complaint.id && c.photoUrl?.startsWith('data:')
+          ? { ...c, photoUrl: undefined }
+          : c
+      );
+      try {
+        localStorage.setItem(this.complaintCacheKey, JSON.stringify(trimmed));
+      } catch {
+        // Ignore non-fatal cache write failure; server record is already saved.
+      }
+    }
+  }
+
+  /** Replace the live complaint cache with fresh server-fetched rows (live mode only). */
+  replaceLiveComplaintsCache(complaints: Complaint[]): void {
+    if (!isStrictLiveMode || typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(STORAGE_KEYS.LIVE_COMPLAINTS, JSON.stringify(complaints));
+    } catch {
+      // Ignore non-fatal cache quota errors.
     }
   }
 
   // Resident sanitized complaints (Strict security boundary: strips internal notes & hides other reporters' numbers)
   getResidentComplaints(residentId?: string): Complaint[] {
     const curResident = this.getCurrentResident();
-    const targetId = residentId || (curResident ? curResident.authUid : 'resident-demo-current');
+    const targetId = residentId || curResident?.authUid;
+    // A logged-out visitor has no resident identity. Never fall back to the
+    // demo resident here, otherwise signing out would still expose their data.
+    if (!targetId) return [];
+
     const complaints = this.getAllComplaints();
     return complaints
       .filter(c => c.reporterId === targetId)
@@ -802,23 +883,33 @@ class StorageService {
   }
 
   getPublicComplaintByIdOrToken(idOrToken: string, residentId?: string): Complaint | null {
+    const raw = idOrToken.trim();
+    if (!raw) return null;
+
     const complaints = this.getAllComplaints();
-    const query = idOrToken.trim().toUpperCase();
-    const cleanQuery = query.startsWith('#') ? query : `#${query}`;
+    const isStaff = Boolean(this.getCurrentStaffSession());
+    const ownerUid = residentId || this.getCurrentResident()?.authUid;
+    const tokenQuery = raw.toUpperCase();
+    const idQuery = (raw.startsWith('#') ? raw : `#${raw}`).toUpperCase();
 
-    const match = complaints.find(
-      c => c.id.toUpperCase() === query || 
-           c.id.toUpperCase() === cleanQuery || 
-           c.trackingToken.toUpperCase() === query
-    );
-
-    if (!match) return null;
-
-    // Security check: If accessed by resident, sanitize sensitive internal notes and reporter phone
-    if (!this.getCurrentStaffSession()) {
-      return this.sanitizeForResident(match);
+    // 1. Tracking token is the only credential-free lookup route.
+    const byToken = complaints.find(c => c.trackingToken.toUpperCase() === tokenQuery);
+    if (byToken) {
+      if (isStaff) return byToken;
+      if (ownerUid && byToken.reporterId === ownerUid) {
+        return this.sanitizeForResident(byToken);
+      }
+      return this.sanitizeForPublic(byToken);
     }
-    return match;
+
+    // 2. Complaint IDs are short and guessable, so they are not a credential.
+    // Only the owning resident or authorized staff may look up by ID.
+    const byId = complaints.find(c => c.id.toUpperCase() === idQuery);
+    if (byId && (isStaff || (ownerUid && byId.reporterId === ownerUid))) {
+      return isStaff ? byId : this.sanitizeForResident(byId);
+    }
+
+    return null;
   }
 
   private sanitizeForResident(complaint: Complaint): Complaint {
@@ -826,6 +917,41 @@ class StorageService {
     return {
       ...safe,
       events: complaint.events.filter(e => e.isPublic)
+    };
+  }
+
+  /**
+   * Token-only public view. Mirrors the M2 `get_public_complaint` contract:
+   * no reporter identity, phone, coordinates, photo paths/URLs, internal notes
+   * or staff ids. The token holder already knows their own token, so it is
+   * kept for display.
+   */
+  private sanitizeForPublic(complaint: Complaint): Complaint {
+    const {
+      internalNotes,
+      reporterPhone,
+      reporterName,
+      reporterId,
+      idempotencyKey,
+      photoUrl,
+      resolutionPhotoUrl,
+      assignedStaffId,
+      location,
+      ...safe
+    } = complaint;
+
+    return {
+      ...safe,
+      reporterId: 'public',
+      location: location
+        ? {
+            ward: location.ward,
+            landmark: location.landmark,
+            villageName: location.villageName
+          }
+        : undefined,
+      events: complaint.events.filter(e => e.isPublic),
+      publicUpdates: complaint.publicUpdates
     };
   }
 
@@ -842,7 +968,20 @@ class StorageService {
   getCurrentResident(): ResidentAccount | null {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.CURRENT_RESIDENT);
-      return data ? JSON.parse(data) : null;
+      if (!data) return null;
+      const parsed = JSON.parse(data) as ResidentAccount;
+      // Never leak a stale local demo session into explicit Supabase mode.
+      if (
+        isStrictLiveMode &&
+        (parsed.isDemoAccount ||
+          parsed.authUid === 'resident-demo-current' ||
+          parsed.authUid?.startsWith('res-uid-'))
+      ) {
+        return null;
+      }
+      // Sessions written by older builds may still contain the demo password.
+      const { passwordHash, ...safe } = parsed;
+      return safe as ResidentAccount;
     } catch {
       return null;
     }
@@ -888,9 +1027,9 @@ class StorageService {
 
     accounts.push(newAccount);
     localStorage.setItem(STORAGE_KEYS.RESIDENTS, JSON.stringify(accounts));
-    localStorage.setItem(STORAGE_KEYS.CURRENT_RESIDENT, JSON.stringify(newAccount));
+    this.loginResidentSession(newAccount);
 
-    return { account: newAccount };
+    return { account: this.stripResidentSecret(newAccount) };
   }
 
   loginResident(phoneOrId: string, password?: string): { account?: ResidentAccount; error?: string } {
@@ -908,12 +1047,18 @@ class StorageService {
       return { error: 'खाते आढळले नाही. कृपया मोबाईल क्रमांक किंवा निवासी ID तपासा.' };
     }
 
-    if (password && account.passwordHash && account.passwordHash !== password) {
+    // Demo accounts still have a passcode. An empty field must never bypass it.
+    if (account.passwordHash && (!password || account.passwordHash !== password)) {
       return { error: 'चुकीचा पासकोड / पासवर्ड. कृपया पुन्हा प्रयत्न करा.' };
     }
 
-    localStorage.setItem(STORAGE_KEYS.CURRENT_RESIDENT, JSON.stringify(account));
-    return { account };
+    this.loginResidentSession(account);
+    return { account: this.stripResidentSecret(account) };
+  }
+
+  private stripResidentSecret(account: ResidentAccount): ResidentAccount {
+    const { passwordHash, ...safe } = account;
+    return safe as ResidentAccount;
   }
 
   recoverResidentAccount(phone: string, passwordOrPin: string): { account?: ResidentAccount; error?: string } {
@@ -929,12 +1074,22 @@ class StorageService {
       return { error: 'या मोबाईल क्रमांकाशी जोडलेले कोणतेही खाते आढळले नाही.' };
     }
 
+    if (!passwordOrPin.trim()) {
+      return { error: 'कृपया सुरक्षा पासकोड प्रविष्ट करा.' };
+    }
+
     if (account.passwordHash && passwordOrPin.trim() !== account.passwordHash) {
       return { error: 'खाते पडताळणी अयशस्वी. चुकीचा सुरक्षा पासकोड.' };
     }
 
-    localStorage.setItem(STORAGE_KEYS.CURRENT_RESIDENT, JSON.stringify(account));
-    return { account };
+    this.loginResidentSession(account);
+    return { account: this.stripResidentSecret(account) };
+  }
+
+  loginResidentSession(account: ResidentAccount): void {
+    // The password hash is account data, not session data. Keeping it out of
+    // the session copy limits exposure if a session blob is ever inspected.
+    localStorage.setItem(STORAGE_KEYS.CURRENT_RESIDENT, JSON.stringify(this.stripResidentSecret(account)));
   }
 
   logoutResident(): void {
@@ -954,9 +1109,9 @@ class StorageService {
 
     const current = this.getCurrentResident();
     if (current && current.authUid === authUid) {
-      localStorage.setItem(STORAGE_KEYS.CURRENT_RESIDENT, JSON.stringify(updated));
+      this.loginResidentSession(updated);
     }
-    return updated;
+    return this.stripResidentSecret(updated);
   }
 
   changeResidentPhone(authUid: string, newPhone: string, currentPassword?: string): { success: boolean; error?: string } {
@@ -971,8 +1126,9 @@ class StorageService {
       return { success: false, error: 'खाते आढळले नाही.' };
     }
 
-    if (current.passwordHash && currentPassword && current.passwordHash !== currentPassword) {
-      return { success: false, error: 'सध्याचा पासकोड चुकीचा आहे.' };
+    // Changing the login phone is a sensitive action: require the passcode.
+    if (current.passwordHash && (!currentPassword || current.passwordHash !== currentPassword)) {
+      return { success: false, error: 'सध्याचा पासकोड आवश्यक आहे किंवा चुकीचा आहे.' };
     }
 
     const existingOther = accounts.find(a => a.authUid !== authUid && a.phone.replace(/[^0-9]/g, '').slice(-10) === cleanPhone);
@@ -1754,15 +1910,19 @@ class StorageService {
     landmark: string;
     location?: Complaint['location'];
     photoUrl?: string;
+    reporterId?: string;
     reporterName?: string;
     reporterPhone?: string;
     idempotencyKey?: string;
   }): { complaint: Complaint; isDuplicate: boolean } {
     const complaints = this.getAllComplaints();
 
-    // Check idempotency
+    // Idempotency is a separate field. It must never double as a tracking
+    // token: offline retry keys are low-entropy and predictable.
     if (data.idempotencyKey) {
-      const existing = complaints.find(c => c.trackingToken === data.idempotencyKey);
+      const existing = complaints.find(
+        c => c.idempotencyKey === data.idempotencyKey || c.trackingToken === data.idempotencyKey
+      );
       if (existing) {
         return { complaint: existing, isDuplicate: true };
       }
@@ -1770,17 +1930,18 @@ class StorageService {
 
     const nextNumber = 250422 + Math.floor(Math.random() * 800);
     const newId = `#GR${nextNumber}`;
-    const tokenPart = Math.floor(1000 + Math.random() * 9000);
-    const trackingToken = data.idempotencyKey || `TRK-${tokenPart}-${nextNumber % 1000}`;
+    // Bearer credential: high entropy, never derived from the id or retry key.
+    const trackingToken = generateTrackingToken();
 
     const currentRes = this.getCurrentResident();
-    const reporterId = (data as any).reporterId || (currentRes ? currentRes.authUid : 'resident-demo-current');
+    const reporterId = data.reporterId || currentRes?.authUid || 'guest';
     const reporterName = data.reporterName || currentRes?.name || 'नागरिक (Citizen)';
-    const reporterPhone = data.reporterPhone || (currentRes ? currentRes.phone : '+91 98XXX XXXXX');
+    const reporterPhone = data.reporterPhone || currentRes?.phone;
 
     const newComplaint: Complaint = {
       id: newId,
       trackingToken,
+      idempotencyKey: data.idempotencyKey,
       reporterId,
       reporterName,
       reporterPhone,
@@ -1813,7 +1974,7 @@ class StorageService {
     };
 
     complaints.unshift(newComplaint);
-    localStorage.setItem(STORAGE_KEYS.COMPLAINTS, JSON.stringify(complaints));
+    localStorage.setItem(this.complaintCacheKey, JSON.stringify(complaints));
 
     // Clear draft if any
     this.clearDraft();
@@ -1821,7 +1982,7 @@ class StorageService {
     return { complaint: newComplaint, isDuplicate: false };
   }
 
-  // Dual-mode async complaint creation (Supabase when configured, local fallback otherwise)
+  // Dual-mode async complaint creation (Supabase when configured, local fallback in demo mode only)
   async createComplaintAsync(data: {
     villageId: string;
     category: Complaint['category'];
@@ -1834,11 +1995,17 @@ class StorageService {
     photoFile?: File;
     photoUrl?: string;
     photoDataUrl?: string;
+    reporterId?: string;
     reporterName?: string;
     reporterPhone?: string;
     idempotencyKey?: string;
-  }): Promise<{ complaint: Complaint; isDuplicate: boolean; error?: string }> {
-    if (isSupabaseConfigured) {
+  }): Promise<{ complaint?: Complaint; isDuplicate: boolean; error?: string }> {
+    if (isStrictLiveMode) {
+      if (!isSupabaseConfigured) {
+        return { isDuplicate: false, error: 'NOT_CONFIGURED' };
+      }
+
+      const idempotencyKey = data.idempotencyKey || generateIdempotencyKey('SUB');
       const res = await supabaseService.createComplaintOnline({
         villageId: data.villageId,
         category: data.category,
@@ -1852,28 +2019,26 @@ class StorageService {
         photoDataUrl: data.photoDataUrl || data.photoUrl,
         reporterName: data.reporterName,
         reporterPhone: data.reporterPhone,
-        idempotencyKey: data.idempotencyKey
+        idempotencyKey
       });
 
       if (res.complaint) {
-        const complaints = this.getAllComplaints();
-        const existingIdx = complaints.findIndex(c => c.id === res.complaint!.id);
-        if (existingIdx >= 0) {
-          complaints[existingIdx] = res.complaint;
-        } else {
-          complaints.unshift(res.complaint);
-        }
-        localStorage.setItem(STORAGE_KEYS.COMPLAINTS, JSON.stringify(complaints));
+        const confirmed: Complaint = {
+          ...res.complaint,
+          idempotencyKey: res.complaint.idempotencyKey || idempotencyKey
+        };
+        this.upsertComplaintInCache(confirmed);
         this.clearDraft();
-        return { complaint: res.complaint, isDuplicate: Boolean(res.isDuplicate) };
+        return { complaint: confirmed, isDuplicate: Boolean(res.isDuplicate) };
       }
 
-      if (res.error) {
-        return { complaint: null as any, isDuplicate: false, error: res.error };
-      }
+      return {
+        isDuplicate: Boolean(res.isDuplicate),
+        error: res.error || 'SUBMISSION_FAILED'
+      };
     }
 
-    // Local mode fallback
+    // Demo mode only
     const localRes = this.createComplaint(data);
     return { complaint: localRes.complaint, isDuplicate: localRes.isDuplicate };
   }
@@ -2022,12 +2187,42 @@ class StorageService {
   }
 
   // Offline queue
-  queueOfflineComplaint(draft: ComplaintDraft) {
+  queueOfflineComplaint(draft: ComplaintDraft): { queued: boolean; photoDropped: boolean } {
     const queue = this.getOfflineQueue();
     draft.isQueuedOffline = true;
-    draft.idempotencyKey = draft.idempotencyKey || `offline-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    queue.push(draft);
-    localStorage.setItem(STORAGE_KEYS.OFFLINE_QUEUE, JSON.stringify(queue));
+    draft.idempotencyKey = draft.idempotencyKey || generateIdempotencyKey('OFFLINE');
+
+    // Retrying the same submission must not create a second queue entry.
+    const existingIndex = queue.findIndex(item => item.idempotencyKey === draft.idempotencyKey);
+    if (existingIndex >= 0) {
+      queue[existingIndex] = draft;
+    } else {
+      queue.push(draft);
+    }
+
+    const persist = (items: ComplaintDraft[]) =>
+      localStorage.setItem(STORAGE_KEYS.OFFLINE_QUEUE, JSON.stringify(items));
+
+    try {
+      persist(queue);
+      return { queued: true, photoDropped: false };
+    } catch {
+      // A 5 MB photo becomes ~6.7 MB as base64 and can exceed the small
+      // localStorage quota. Keep the complaint text rather than losing it all.
+      if (!draft.photoDataUrl) return { queued: false, photoDropped: false };
+
+      const withoutPhoto = queue.map(item =>
+        item.idempotencyKey === draft.idempotencyKey
+          ? { ...item, photoDataUrl: undefined }
+          : item
+      );
+      try {
+        persist(withoutPhoto);
+        return { queued: true, photoDropped: true };
+      } catch {
+        return { queued: false, photoDropped: true };
+      }
+    }
   }
 
   getOfflineQueue(): ComplaintDraft[] {
@@ -2040,50 +2235,91 @@ class StorageService {
   }
 
   syncOfflineQueue(): number {
+    // Never fall back to local demo queue resolution when Supabase mode is active.
+    if (isStrictLiveMode) return 0;
+
     const queue = this.getOfflineQueue();
     if (queue.length === 0) return 0;
-
-    let syncedCount = 0;
-    for (const item of queue) {
-      if (item.title && item.ward && item.category) {
-        this.createComplaint({
-          villageId: item.location?.villageName || 'shirur-rural',
-          category: item.category,
-          priority: item.priority || 'normal',
-          title: item.title,
-          description: item.description,
-          ward: item.ward,
-          landmark: item.landmark,
-          location: item.location,
-          photoUrl: item.photoDataUrl,
-          reporterName: (item as any).reporterName,
-          reporterId: (item as any).reporterId,
-          idempotencyKey: item.idempotencyKey
-        } as any);
-        syncedCount++;
-      }
-    }
-
-    localStorage.removeItem(STORAGE_KEYS.OFFLINE_QUEUE);
-    return syncedCount;
-  }
-
-  // Asynchronous offline sync with idempotency keys and retry guarantee
-  async syncOfflineQueueAsync(): Promise<{ syncedCount: number; remainingCount: number }> {
-    const queue = this.getOfflineQueue();
-    if (queue.length === 0) return { syncedCount: 0, remainingCount: 0 };
 
     let syncedCount = 0;
     const remaining: ComplaintDraft[] = [];
 
     for (const item of queue) {
-      if (!item.title || !item.ward || !item.category) continue;
-      const idempotencyKey = item.idempotencyKey || `OFFLINE-${item.id}`;
+      // Never delete an incomplete queued item. Keep it so the user can
+      // recover it instead of losing the only copy of their complaint.
+      if (!item.title || !item.ward || !item.category) {
+        remaining.push(item);
+        continue;
+      }
 
-      if (isSupabaseConfigured) {
+      const res = this.createComplaint({
+        villageId: item.villageId || 'shirur-rural',
+        category: item.category,
+        priority: item.priority || 'normal',
+        title: item.title,
+        description: item.description,
+        ward: item.ward,
+        landmark: item.landmark,
+        location: item.location,
+        photoUrl: item.photoDataUrl,
+        reporterId: item.reporterId,
+        reporterName: item.reporterName,
+        reporterPhone: item.reporterPhone,
+        idempotencyKey: item.idempotencyKey
+      });
+      if (res.complaint) syncedCount++;
+    }
+
+    if (remaining.length > 0) {
+      localStorage.setItem(STORAGE_KEYS.OFFLINE_QUEUE, JSON.stringify(remaining));
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.OFFLINE_QUEUE);
+    }
+    return syncedCount;
+  }
+
+  // Asynchronous offline sync with idempotency keys, local cache update, and retry guarantee
+  async syncOfflineQueueAsync(): Promise<{
+    syncedCount: number;
+    remainingCount: number;
+    error?: string;
+    syncedComplaints: Complaint[];
+  }> {
+    const queue = this.getOfflineQueue();
+    if (queue.length === 0) {
+      return { syncedCount: 0, remainingCount: 0, syncedComplaints: [] };
+    }
+
+    // Strict live mode guard: never silently fall back to local demo storage.
+    if (isStrictLiveMode && !isSupabaseConfigured) {
+      return {
+        syncedCount: 0,
+        remainingCount: queue.length,
+        error: 'NOT_CONFIGURED',
+        syncedComplaints: []
+      };
+    }
+
+    let syncedCount = 0;
+    let lastError: string | undefined;
+    const syncedComplaints: Complaint[] = [];
+    const remaining: ComplaintDraft[] = [];
+
+    for (const item of queue) {
+      if (!item.title || !item.ward || !item.category) {
+        remaining.push(item);
+        continue;
+      }
+
+      // Preserve existing key across retries, or generate a valid 128-bit key once.
+      const idempotencyKey = item.idempotencyKey || generateIdempotencyKey('OFFLINE');
+      const itemWithKey: ComplaintDraft =
+        item.idempotencyKey === idempotencyKey ? item : { ...item, idempotencyKey };
+
+      if (isStrictLiveMode) {
         try {
           const res = await supabaseService.createComplaintOnline({
-            villageId: item.location?.villageName || 'shirur-rural',
+            villageId: item.villageId || 'shirur-rural',
             category: item.category,
             priority: item.priority || 'normal',
             title: item.title,
@@ -2091,23 +2327,34 @@ class StorageService {
             ward: item.ward,
             landmark: item.landmark,
             location: item.location,
+            photoFile: item.photoDataUrl ? dataUrlToFile(item.photoDataUrl) : undefined,
             photoDataUrl: item.photoDataUrl,
+            reporterName: item.reporterName,
+            reporterPhone: item.reporterPhone,
             idempotencyKey
           });
 
+          // Mark synced and update cache ONLY when the server actually confirms a record.
           if (res.complaint) {
+            const confirmedComplaint: Complaint = {
+              ...res.complaint,
+              idempotencyKey: res.complaint.idempotencyKey || idempotencyKey
+            };
+            this.upsertComplaintInCache(confirmedComplaint);
+            syncedComplaints.push(confirmedComplaint);
             syncedCount++;
           } else {
-            // Keep draft until confirmed by server!
-            remaining.push(item);
+            lastError = res.error || lastError || 'SYNC_FAILED';
+            remaining.push(itemWithKey);
           }
-        } catch {
-          remaining.push(item);
+        } catch (err: any) {
+          lastError = err?.message || lastError || 'SYNC_FAILED';
+          remaining.push(itemWithKey);
         }
       } else {
-        // Local mode fallback
-        this.createComplaint({
-          villageId: item.location?.villageName || 'shirur-rural',
+        // Demo mode only
+        const localRes = this.createComplaint({
+          villageId: item.villageId || 'shirur-rural',
           category: item.category,
           priority: item.priority || 'normal',
           title: item.title,
@@ -2116,8 +2363,12 @@ class StorageService {
           landmark: item.landmark,
           location: item.location,
           photoUrl: item.photoDataUrl,
+          reporterId: item.reporterId,
+          reporterName: item.reporterName,
+          reporterPhone: item.reporterPhone,
           idempotencyKey
-        } as any);
+        });
+        syncedComplaints.push(localRes.complaint);
         syncedCount++;
       }
     }
@@ -2128,14 +2379,28 @@ class StorageService {
       localStorage.removeItem(STORAGE_KEYS.OFFLINE_QUEUE);
     }
 
-    return { syncedCount, remainingCount: remaining.length };
+    return {
+      syncedCount,
+      remainingCount: remaining.length,
+      error: lastError,
+      syncedComplaints
+    };
   }
 
   // Staff Session
   getCurrentStaffSession(): StaffUser | null {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.CURRENT_STAFF);
-      return data ? JSON.parse(data) : null;
+      if (!data) return null;
+      const parsed = JSON.parse(data) as StaffUser;
+      // Never leak a stale local demo staff session into explicit Supabase mode.
+      if (
+        isStrictLiveMode &&
+        (!parsed.authUid || parsed.authUid.startsWith('staff-auth-'))
+      ) {
+        return null;
+      }
+      return parsed;
     } catch {
       return null;
     }
@@ -2150,13 +2415,15 @@ class StorageService {
   }
 
   // Announcements
-  getAnnouncements(villageId: string): Announcement[] {
+  getAnnouncements(_villageId: string): Announcement[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.ANNOUNCEMENTS);
-      const list: Announcement[] = data ? JSON.parse(data) : INITIAL_ANNOUNCEMENTS;
+      const list: Announcement[] = data
+        ? JSON.parse(data)
+        : (isStrictLiveMode ? [] : INITIAL_ANNOUNCEMENTS);
       return list.filter(a => !a.isArchived);
     } catch {
-      return INITIAL_ANNOUNCEMENTS;
+      return isStrictLiveMode ? [] : INITIAL_ANNOUNCEMENTS;
     }
   }
 
@@ -2174,12 +2441,12 @@ class StorageService {
   }
 
   // Emergency Contacts
-  getEmergencyContacts(villageId: string): EmergencyContact[] {
+  getEmergencyContacts(_villageId: string): EmergencyContact[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.EMERGENCY);
-      return data ? JSON.parse(data) : INITIAL_EMERGENCY_CONTACTS;
+      return data ? JSON.parse(data) : (isStrictLiveMode ? [] : INITIAL_EMERGENCY_CONTACTS);
     } catch {
-      return INITIAL_EMERGENCY_CONTACTS;
+      return isStrictLiveMode ? [] : INITIAL_EMERGENCY_CONTACTS;
     }
   }
 
@@ -2198,10 +2465,12 @@ class StorageService {
   getWaterSchedules(villageId: string): WaterSchedule[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.WATER_SCHEDULES);
-      const list: WaterSchedule[] = data ? JSON.parse(data) : INITIAL_WATER_SCHEDULES;
+      const list: WaterSchedule[] = data
+        ? JSON.parse(data)
+        : (isStrictLiveMode ? [] : INITIAL_WATER_SCHEDULES);
       return list.filter(w => w.villageId === villageId || !w.villageId);
     } catch {
-      return INITIAL_WATER_SCHEDULES;
+      return isStrictLiveMode ? [] : INITIAL_WATER_SCHEDULES;
     }
   }
 
@@ -2287,22 +2556,26 @@ class StorageService {
   getVillageUpdates(villageId: string): VillageUpdate[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.VILLAGE_UPDATES);
-      const list: VillageUpdate[] = data ? JSON.parse(data) : INITIAL_VILLAGE_UPDATES;
+      const list: VillageUpdate[] = data
+        ? JSON.parse(data)
+        : (isStrictLiveMode ? [] : INITIAL_VILLAGE_UPDATES);
       return list
         .filter(u => u.isPublished && (u.villageId === villageId || !u.villageId))
         .sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
     } catch {
-      return INITIAL_VILLAGE_UPDATES;
+      return isStrictLiveMode ? [] : INITIAL_VILLAGE_UPDATES;
     }
   }
 
   getAllVillageUpdatesForAdmin(villageId: string): VillageUpdate[] {
     try {
       const data = localStorage.getItem(STORAGE_KEYS.VILLAGE_UPDATES);
-      const list: VillageUpdate[] = data ? JSON.parse(data) : INITIAL_VILLAGE_UPDATES;
+      const list: VillageUpdate[] = data
+        ? JSON.parse(data)
+        : (isStrictLiveMode ? [] : INITIAL_VILLAGE_UPDATES);
       return list.filter(u => u.villageId === villageId || !u.villageId);
     } catch {
-      return INITIAL_VILLAGE_UPDATES;
+      return isStrictLiveMode ? [] : INITIAL_VILLAGE_UPDATES;
     }
   }
 

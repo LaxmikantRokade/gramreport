@@ -38,8 +38,27 @@ export const ComplaintConfirmation: React.FC<ComplaintConfirmationProps> = ({
     }
   }, [isOfflineQueued]);
 
-  const copyToClipboard = (text: string, type: 'id' | 'token') => {
-    navigator.clipboard.writeText(text);
+  const copyToClipboard = async (text: string, type: 'id' | 'token') => {
+    if (!text) return;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        // Older/insecure contexts have no async clipboard API.
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand('copy');
+        document.body.removeChild(area);
+      }
+    } catch {
+      return;
+    }
+
     if (type === 'id') {
       setCopiedId(true);
       setTimeout(() => setCopiedId(false), 2000);
@@ -101,7 +120,26 @@ export const ComplaintConfirmation: React.FC<ComplaintConfirmationProps> = ({
           </div>
         )}
 
-        {/* Reference ID Card */}
+        {/* Reference ID Card — only for a server/local record that actually exists.
+            A queued draft has no id or token yet. */}
+        {isOfflineQueued ? (
+          <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-left text-xs text-amber-950">
+            <p className="font-bold">
+              {lang === 'mr'
+                ? 'तक्रार आपल्या फोनवर सुरक्षित ठेवली आहे.'
+                : lang === 'hi'
+                ? 'शिकायत आपके फ़ोन पर सुरक्षित रखी गई है।'
+                : 'Your complaint is saved on this device.'}
+            </p>
+            <p className="mt-1 text-[11px] text-amber-800">
+              {lang === 'mr'
+                ? 'इंटरनेट उपलब्ध झाल्यावर पाठवल्यानंतरच खरा तक्रार क्रमांक व ट्रॅकिंग कोड मिळेल.'
+                : lang === 'hi'
+                ? 'इंटरनेट उपलब्ध होने पर भेजे जाने के बाद ही असली शिकायत संख्या और ट्रैकिंग कोड मिलेगा।'
+                : 'A real complaint ID and tracking token are issued only after it is sent.'}
+            </p>
+          </div>
+        ) : (
         <div className="p-4 rounded-2xl bg-[#F8F6F0] border border-[#E3DFC9] text-left space-y-3">
           <div className="flex items-center justify-between">
             <div>
@@ -117,7 +155,7 @@ export const ComplaintConfirmation: React.FC<ComplaintConfirmationProps> = ({
               className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-semibold text-[#0F3822] hover:bg-slate-50 active:scale-95 transition-all shadow-sm"
             >
               {copiedId ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-              <span>{copiedId ? t.copy : t.copy}</span>
+              <span>{copiedId ? '✓' : t.copy}</span>
             </button>
           </div>
 
@@ -139,38 +177,45 @@ export const ComplaintConfirmation: React.FC<ComplaintConfirmationProps> = ({
             </button>
           </div>
         </div>
+        )}
 
-        {/* First Progress Timeline Step */}
-        <div className="text-left p-3.5 rounded-xl bg-white border border-slate-200 space-y-2">
-          <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-            {t.progressTimeline}
-          </span>
-          <div className="flex items-center gap-3">
-            <div className="w-7 h-7 rounded-full bg-emerald-100 text-[#1E834B] flex items-center justify-center font-bold text-xs shrink-0">
-              ✓
-            </div>
-            <div>
-              <div className="text-xs font-bold text-slate-800">
-                {t.timelineSteps.submitted}
+        {/* First Progress Timeline Step — only once the complaint exists */}
+        {!isOfflineQueued && (
+          <div className="text-left p-3.5 rounded-xl bg-white border border-slate-200 space-y-2">
+            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+              {t.progressTimeline}
+            </span>
+            <div className="flex items-center gap-3">
+              <div className="w-7 h-7 rounded-full bg-emerald-100 text-[#1E834B] flex items-center justify-center font-bold text-xs shrink-0">
+                ✓
               </div>
-              <div className="text-[11px] text-slate-500">
-                {t.timelineSteps.submittedDesc}
+              <div>
+                <div className="text-xs font-bold text-slate-800">
+                  {t.timelineSteps.submitted}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  {t.timelineSteps.submittedDesc}
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Action Buttons */}
         <div className="pt-2 space-y-2">
-          <button
-            onClick={() => onTrack(complaint.id)}
-            className="btn-primary w-full py-3 px-4 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Search className="w-4 h-4 text-amber-300" />
-            <span>{t.trackComplaintBtn}</span>
-          </button>
+          {!isOfflineQueued && (
+            <button
+              type="button"
+              onClick={() => onTrack(complaint.trackingToken || complaint.id)}
+              className="btn-primary w-full py-3 px-4 text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Search className="w-4 h-4 text-amber-300" />
+              <span>{t.trackComplaintBtn}</span>
+            </button>
+          )}
 
           <button
+            type="button"
             onClick={onGoHome}
             className="btn-secondary w-full py-2.5 px-4 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
           >

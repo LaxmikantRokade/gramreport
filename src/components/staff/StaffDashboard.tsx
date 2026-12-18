@@ -16,7 +16,8 @@ import {
   Calendar,
   Droplets,
   Users,
-  ShieldAlert
+  ShieldAlert,
+  Bell
 } from 'lucide-react';
 
 interface StaffDashboardProps {
@@ -27,6 +28,7 @@ interface StaffDashboardProps {
   onSelectComplaint: (complaint: Complaint) => void;
   onLogout: () => void;
   onNavigateWaterDesk?: () => void;
+  onNavigateAnnouncements?: () => void;
   onNavigateStaffManagement?: () => void;
   onNavigateWardManagement?: () => void;
   onNavigateVillageManagement?: () => void;
@@ -40,6 +42,7 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
   onSelectComplaint,
   onLogout,
   onNavigateWaterDesk,
+  onNavigateAnnouncements,
   onNavigateStaffManagement,
   onNavigateWardManagement,
   onNavigateVillageManagement
@@ -287,31 +290,56 @@ export const StaffDashboard: React.FC<StaffDashboardProps> = ({
         </div>
       )}
 
-      {/* Water Supply Desk Shortcut */}
-      {onNavigateWaterDesk && (
-        <div 
-          onClick={onNavigateWaterDesk}
-          className="card-tactile p-3.5 bg-gradient-to-r from-blue-900 to-[#0F3822] text-white flex items-center justify-between cursor-pointer hover:shadow-md transition-all group"
-        >
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300 font-bold group-hover:scale-105 transition-transform">
-              <Droplets className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h3 className="text-xs sm:text-sm font-black text-white">
-                  जल व्यवस्थापन कक्ष (Water Supply Desk)
-                </h3>
-                <span className="px-1.5 py-0.2 rounded bg-amber-400 text-slate-900 text-[10px] font-bold">
-                  व्यवस्थापक
-                </span>
+      {/* Water Supply Desk & Announcements Shortcuts */}
+      {(onNavigateWaterDesk || onNavigateAnnouncements) && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          {onNavigateWaterDesk && (
+            <button
+              type="button"
+              onClick={onNavigateWaterDesk}
+              className="rounded-2xl shadow-sm border border-blue-950/20 p-3.5 bg-gradient-to-r from-blue-900 to-[#0F3822] text-white flex items-center justify-between cursor-pointer hover:shadow-md transition-all group text-left"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-blue-500/20 border border-blue-400/30 flex items-center justify-center text-blue-300 font-bold group-hover:scale-105 transition-transform shrink-0">
+                  <Droplets className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <h3 className="text-xs sm:text-sm font-black text-white truncate">
+                      {lang === 'mr' ? 'जल व्यवस्थापन कक्ष' : lang === 'hi' ? 'जल प्रबंधन कक्ष' : 'Water Supply Desk'}
+                    </h3>
+                  </div>
+                  <p className="text-[11px] text-blue-200 mt-0.5 truncate">
+                    {lang === 'mr' ? 'पाणी वेळापत्रक व विलंब नोंद' : lang === 'hi' ? 'जलापूर्ति समय व सूचना' : 'Schedules & delay notices'}
+                  </p>
+                </div>
               </div>
-              <p className="text-[11px] text-blue-200 mt-0.5">
-                पाणीपुरवठा वेळापत्रक प्रसिद्ध करा, विलंब किंवा बदल नोंदवा.
-              </p>
-            </div>
-          </div>
-          <ChevronRight className="w-5 h-5 text-blue-300 group-hover:translate-x-1 transition-transform" />
+              <ChevronRight className="w-5 h-5 text-blue-300 group-hover:translate-x-1 transition-transform shrink-0" />
+            </button>
+          )}
+
+          {onNavigateAnnouncements && (
+            <button
+              type="button"
+              onClick={onNavigateAnnouncements}
+              className="rounded-2xl shadow-sm border border-emerald-950/20 p-3.5 bg-gradient-to-r from-[#165634] to-[#0F3822] text-white flex items-center justify-between cursor-pointer hover:shadow-md transition-all group text-left"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-amber-400/20 border border-amber-300/30 flex items-center justify-center text-amber-300 font-bold group-hover:scale-105 transition-transform shrink-0">
+                  <Bell className="w-5 h-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-xs sm:text-sm font-black text-white truncate">
+                    {t.manageAnnouncementsTitle || (lang === 'mr' ? 'जाहीर सूचना व संपर्क' : 'Notices & Contacts')}
+                  </h3>
+                  <p className="text-[11px] text-emerald-200 mt-0.5 truncate">
+                    {lang === 'mr' ? 'ग्रामपंचायत घोषणा प्रसिद्ध करा' : lang === 'hi' ? 'ग्राम पंचायत सूचना प्रकाशित करें' : 'Publish Panchayat notices'}
+                  </p>
+                </div>
+              </div>
+              <ChevronRight className="w-5 h-5 text-emerald-300 group-hover:translate-x-1 transition-transform shrink-0" />
+            </button>
+          )}
         </div>
       )}
 

@@ -29,6 +29,7 @@ interface WaterManagerDashboardProps {
   onCreateNew: () => void;
   onEditSchedule: (schedule: WaterSchedule) => void;
   onBack: () => void;
+  onLogout?: () => void;
 }
 
 export const WaterManagerDashboard: React.FC<WaterManagerDashboardProps> = ({
@@ -39,7 +40,8 @@ export const WaterManagerDashboard: React.FC<WaterManagerDashboardProps> = ({
   onRefresh,
   onCreateNew,
   onEditSchedule,
-  onBack
+  onBack,
+  onLogout
 }) => {
   const t = translations[lang];
 
@@ -54,6 +56,7 @@ export const WaterManagerDashboard: React.FC<WaterManagerDashboardProps> = ({
   const [actionRestorationTime, setActionRestorationTime] = useState('');
   const [showAuditModalFor, setShowAuditModalFor] = useState<WaterSchedule | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   // Today ISO date in IST YYYY-MM-DD
   const todayStr = useMemo(() => {
@@ -104,7 +107,7 @@ export const WaterManagerDashboard: React.FC<WaterManagerDashboardProps> = ({
       setActionRestorationTime('');
       onRefresh();
     } catch (e: any) {
-      alert(e.message || 'Error updating schedule');
+      setActionError(e.message || 'Error updating schedule');
     }
   };
 
@@ -161,19 +164,37 @@ export const WaterManagerDashboard: React.FC<WaterManagerDashboardProps> = ({
           <span>डॅशबोर्डवर परत जा</span>
         </button>
 
-        <span className="text-[11px] font-bold text-blue-900 bg-blue-100 px-2.5 py-1 rounded-full border border-blue-200">
-          💧 {staffUser.roleTitleMr}
-        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-bold text-blue-900 bg-blue-100 px-2.5 py-1 rounded-full border border-blue-200">
+            💧 {staffUser.roleTitleMr}
+          </span>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              className="px-2.5 py-1 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold cursor-pointer"
+            >
+              {t.signOutBtn}
+            </button>
+          )}
+        </div>
       </div>
 
       {toastMessage && (
-        <div className="p-3 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold text-center animate-fade-in">
+        <div role="status" className="p-3 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-bold text-center animate-fade-in">
           ✓ {toastMessage}
         </div>
       )}
 
+      {actionError && (
+        <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-bold flex items-center justify-between gap-2">
+          <span>{actionError}</span>
+          <button type="button" onClick={() => setActionError(null)} className="text-red-600 cursor-pointer">✕</button>
+        </div>
+      )}
+
       {/* Main Hero Card for Water Desk */}
-      <div className="card-tactile-elevated p-4 sm:p-5 bg-gradient-to-tr from-[#0F3822] via-[#165634] to-[#1E834B] text-white space-y-3">
+      <div className="rounded-2xl shadow-md border border-emerald-950/20 p-4 sm:p-5 bg-gradient-to-tr from-[#0F3822] via-[#165634] to-[#1E834B] text-white space-y-3">
         <div className="flex items-start justify-between gap-3">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 bg-black/20 px-2 py-0.5 rounded">

@@ -1,11 +1,18 @@
 import React from 'react';
 import { WifiOff, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { storage } from '../../services/storage';
+import { isStrictLiveMode } from '../../services/supabaseClient';
+
+export interface SyncOutcome {
+  syncedCount: number;
+  remainingCount: number;
+  error?: string;
+}
 
 interface OfflineNoticeBarProps {
   isOnline: boolean;
   queuedCount: number;
-  onSyncComplete: (count: number) => void;
+  onSyncComplete: (outcome: SyncOutcome) => void;
 }
 
 export const OfflineNoticeBar: React.FC<OfflineNoticeBarProps> = ({
@@ -22,11 +29,26 @@ export const OfflineNoticeBar: React.FC<OfflineNoticeBarProps> = ({
     try {
       const res = await storage.syncOfflineQueueAsync();
       setIsSyncing(false);
-      onSyncComplete(res.syncedCount);
-    } catch {
+      onSyncComplete({
+        syncedCount: res.syncedCount,
+        remainingCount: res.remainingCount,
+        error: res.error
+      });
+    } catch (err: any) {
       setIsSyncing(false);
+      if (isStrictLiveMode) {
+        onSyncComplete({
+          syncedCount: 0,
+          remainingCount: queuedCount,
+          error: err?.message || 'SYNC_FAILED'
+        });
+        return;
+      }
       const count = storage.syncOfflineQueue();
-      onSyncComplete(count);
+      onSyncComplete({
+        syncedCount: count,
+        remainingCount: storage.getOfflineQueue().length
+      });
     }
   };
 
@@ -52,6 +74,7 @@ export const OfflineNoticeBar: React.FC<OfflineNoticeBarProps> = ({
 
       {isOnline && queuedCount > 0 && (
         <button
+          type="button"
           onClick={handleSyncNow}
           disabled={isSyncing}
           className="ml-2 px-2.5 py-1 rounded bg-white text-emerald-900 text-xs font-bold hover:bg-emerald-50 active:scale-95 flex items-center gap-1 shadow-xs cursor-pointer"

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="GramReport">
+  <rect width="64" height="64" rx="14" fill="#0F3822"/>
+  <path d="M32 49c0-13 7-22 19-25-1 14-8 22-19 25Z" fill="#7FD1A0"/>
+  <path d="M32 49C32 35 24 25 13 22c1 15 8 24 19 27Z" fill="#F2C94C"/>
+  <rect x="29" y="30" width="5" height="21" rx="2.5" fill="#F8F6F0"/>
+</svg>

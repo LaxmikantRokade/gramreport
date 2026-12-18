@@ -38,6 +38,7 @@ export interface ComplaintEvent {
 export interface Complaint {
   id: string; // e.g. #GR250421
   trackingToken: string; // High-entropy token for guest/resident verification
+  idempotencyKey?: string; // Local/offline deduplication key (never used as a tracking token)
   reporterId: string; // anonymized or resident ID
   reporterName?: string;
   reporterPhone?: string; // Hidden from residents
@@ -75,6 +76,7 @@ export interface Complaint {
 
 export interface ComplaintDraft {
   id: string;
+  villageId?: string;
   category?: ComplaintCategory;
   priority: PriorityLevel;
   title: string;
@@ -86,6 +88,9 @@ export interface ComplaintDraft {
   lastSaved: string;
   isQueuedOffline?: boolean;
   idempotencyKey?: string;
+  reporterId?: string;
+  reporterName?: string;
+  reporterPhone?: string;
 }
 
 export interface Village {

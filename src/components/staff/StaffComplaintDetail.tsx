@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { Complaint, StaffUser, Language, Village, ComplaintStatus } from '../../types';
 import { translations } from '../../i18n/translations';
 import { storage, IMAGES } from '../../services/storage';
+import { supabaseService } from '../../services/supabaseService';
+import { isSupabaseConfigured } from '../../services/supabaseClient';
 import { Badge } from '../common/Badge';
 import { 
   ArrowLeft, 
@@ -51,23 +53,40 @@ export const StaffComplaintDetail: React.FC<StaffComplaintDetailProps> = ({
 
   const [isSaving, setIsSaving] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Save Standard Updates
-  const handleSaveUpdates = (e: React.FormEvent) => {
+  const handleSaveUpdates = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSaving(true);
+    setSaveError(null);
 
     try {
-      const updated = storage.updateComplaintByStaff(
-        complaint.id,
-        {
+      let updated: Complaint;
+
+      if (isSupabaseConfigured) {
+        const res = await supabaseService.updateComplaintOnline(complaint.id, {
           status: selectedStatus,
           assignedDepartment: selectedDept,
           publicMessage: publicResponse.trim() || undefined,
           internalNote: internalNote.trim() || undefined
-        },
-        staffUser
-      );
+        });
+        if (!res.complaint) {
+          throw new Error(res.error || 'तक्रार अद्ययावत करता आली नाही.');
+        }
+        updated = res.complaint;
+      } else {
+        updated = storage.updateComplaintByStaff(
+          complaint.id,
+          {
+            status: selectedStatus,
+            assignedDepartment: selectedDept,
+            publicMessage: publicResponse.trim() || undefined,
+            internalNote: internalNote.trim() || undefined
+          },
+          staffUser
+        );
+      }
 
       setIsSaving(false);
       setPublicResponse('');
@@ -77,12 +96,12 @@ export const StaffComplaintDetail: React.FC<StaffComplaintDetailProps> = ({
       onComplaintUpdated(updated);
     } catch (err: any) {
       setIsSaving(false);
-      alert(err.message || 'Error updating complaint');
+      setSaveError(err.message || 'Error updating complaint');
     }
   };
 
   // Confirm Resolution
-  const handleConfirmResolution = () => {
+  const handleConfirmResolution = async () => {
     if (!resolutionReason || resolutionReason.trim().length < 5) {
       setResolveError(t.valResolutionRequired);
       return;
@@ -92,16 +111,31 @@ export const StaffComplaintDetail: React.FC<StaffComplaintDetailProps> = ({
     setResolveError(null);
 
     try {
-      const updated = storage.updateComplaintByStaff(
-        complaint.id,
-        {
+      let updated: Complaint;
+
+      if (isSupabaseConfigured) {
+        const res = await supabaseService.updateComplaintOnline(complaint.id, {
           status: 'resolved',
           resolutionNote: resolutionReason.trim(),
           resolutionPhotoUrl: resolutionPhoto || undefined,
           publicMessage: `तक्रार निवारण पूर्ण झाले: ${resolutionReason.trim()}`
-        },
-        staffUser
-      );
+        });
+        if (!res.complaint) {
+          throw new Error(res.error || 'तक्रार पूर्ण करता आली नाही.');
+        }
+        updated = res.complaint;
+      } else {
+        updated = storage.updateComplaintByStaff(
+          complaint.id,
+          {
+            status: 'resolved',
+            resolutionNote: resolutionReason.trim(),
+            resolutionPhotoUrl: resolutionPhoto || undefined,
+            publicMessage: `तक्रार निवारण पूर्ण झाले: ${resolutionReason.trim()}`
+          },
+          staffUser
+        );
+      }
 
       setIsSaving(false);
       setShowResolveModal(false);
@@ -111,7 +145,7 @@ export const StaffComplaintDetail: React.FC<StaffComplaintDetailProps> = ({
       onComplaintUpdated(updated);
     } catch (err: any) {
       setIsSaving(false);
-      alert(err.message || 'Error resolving complaint');
+      setResolveError(err.message || 'Error resolving complaint');
     }
   };
 
@@ -137,11 +171,20 @@ export const StaffComplaintDetail: React.FC<StaffComplaintDetailProps> = ({
         </div>
       )}
 
-      {/* Local Demo Warning Banner */}
-      <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2">
-        <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-        <span className="text-[11px] font-semibold">{t.demoNoticeAlert}</span>
-      </div>
+      {saveError && (
+        <div role="alert" className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+          <span>{saveError}</span>
+        </div>
+      )}
+
+      {/* Local Demo Warning Banner (demo mode only) */}
+      {!isSupabaseConfigured && (
+        <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
+          <span className="text-[11px] font-semibold">{t.demoNoticeAlert}</span>
+        </div>
+      )}
 
       {/* Main Issue Card matching Screen 5 of visual reference */}
       <div className="card-tactile p-4 space-y-3">

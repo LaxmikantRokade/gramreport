@@ -1,7 +1,7 @@
 import React from 'react';
 import { Announcement, EmergencyContact, Language, Village } from '../../types';
 import { translations } from '../../i18n/translations';
-import { isSupabaseConfigured } from '../../services/supabaseClient';
+import { isStrictLiveMode, isSupabaseConfigured } from '../../services/supabaseClient';
 import { Bell, Phone, Clock, ShieldCheck, ArrowLeft, AlertCircle } from 'lucide-react';
 
 interface AnnouncementsViewProps {
@@ -26,6 +26,8 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
       {/* Top Header */}
       <div className="flex items-center gap-2">
         <button
+          type="button"
+          aria-label={t.backToHomeBtn}
           onClick={onBack}
           className="p-2 rounded-xl bg-white border border-slate-200 text-[#0F3822] hover:bg-slate-50 transition-colors"
         >
@@ -37,7 +39,7 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
           </h1>
           <p className="text-xs text-slate-500">
             {village.nameMr} • {lang === 'mr' ? 'ग्रामपंचायत घोषणा व संपर्क' : lang === 'hi' ? 'ग्राम पंचायत सूचना एवं संपर्क' : 'Panchayat Notices & Contacts'}
-            {!isSupabaseConfigured && (
+            {!isStrictLiveMode && (
               <span className="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold">
                 {t.sampleNotice}
               </span>
@@ -143,7 +145,7 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
                 <div className="text-[10px] text-slate-400 pt-2 border-t border-slate-100 flex items-center justify-between">
                   <span>जारीकर्ता: {ann.authorName}</span>
                   <span className="flex items-center gap-1">
-                    {isSupabaseConfigured ? (
+                    {isStrictLiveMode && isSupabaseConfigured ? (
                       <span className="text-emerald-700 font-semibold flex items-center gap-1">
                         <ShieldCheck className="w-3 h-3 text-emerald-600" /> {t.verifiedPanchayat}
                       </span>

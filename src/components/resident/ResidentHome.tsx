@@ -127,7 +127,7 @@ export const ResidentHome: React.FC<ResidentHomeProps> = ({
             {complaints.slice(0, 3).map((complaint) => (
               <div
                 key={complaint.id}
-                onClick={() => onNavigateTrack(complaint.id)}
+                onClick={() => onNavigateTrack(complaint.trackingToken || complaint.id)}
                 className="card-tactile p-3 flex items-center gap-3 cursor-pointer hover:border-emerald-500/40 hover:shadow-md transition-all group"
               >
                 {/* Photo Thumbnail matching reference */}

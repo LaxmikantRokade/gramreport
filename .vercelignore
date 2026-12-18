@@ -1,0 +1,17 @@
+# Dependencies and build outputs
+node_modules
+dist
+dist-ssr
+.DS_Store
+
+# Never upload local env files or production/staging credentials to Vercel
+.env
+.env.*
+!.env.example
+*.local
+
+# Internal audits, backups, and verification reports
+.opencode
+supabase/verification
+*.md
+!README.md

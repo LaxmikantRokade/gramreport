@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Language, Village, ResidentAccount, StaffUser } from '../../types';
 import { translations } from '../../i18n/translations';
 import { storage } from '../../services/storage';
-import { isSupabaseConfigured } from '../../services/supabaseClient';
+import { getBackendStatus, isStrictLiveMode, isSupabaseConfigured } from '../../services/supabaseClient';
 import { supabaseService } from '../../services/supabaseService';
 import { 
   Users, 
@@ -22,7 +22,8 @@ import {
   Building,
   UserCheck,
   FileText,
-  RotateCcw
+  RotateCcw,
+  AlertTriangle
 } from 'lucide-react';
 
 interface LoginPortalProps {
@@ -54,16 +55,16 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
 
   // Resident Sign In Form
   const [loginPhoneOrId, setLoginPhoneOrId] = useState('');
-  const [loginPassword, setLoginPassword] = useState('1234');
+  const [loginPassword, setLoginPassword] = useState(isStrictLiveMode ? '' : '1234');
   const [loginError, setLoginError] = useState<string | null>(null);
 
   // Resident Sign Up Form
-  const activeWards = storage.getActiveWardNames(village.id, lang);
+  const activeWards = isStrictLiveMode ? (village.wards || []) : storage.getActiveWardNames(village.id, lang);
   const [signupName, setSignupName] = useState('');
   const [signupPhone, setSignupPhone] = useState('');
   const [signupLang, setSignupLang] = useState<Language>(lang);
   const [signupWard, setSignupWard] = useState(activeWards[0] || '');
-  const [signupPassword, setSignupPassword] = useState('1234');
+  const [signupPassword, setSignupPassword] = useState(isStrictLiveMode ? '' : '1234');
   const [isPhoneVerified, setIsPhoneVerified] = useState(false);
   const [signupError, setSignupError] = useState<string | null>(null);
   const [newlyCreatedAccount, setNewlyCreatedAccount] = useState<ResidentAccount | null>(null);
@@ -71,14 +72,16 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
 
   // Resident Recovery Form
   const [recoverPhone, setRecoverPhone] = useState('');
-  const [recoverPin, setRecoverPin] = useState('1234');
+  const [recoverPin, setRecoverPin] = useState(isStrictLiveMode ? '' : '1234');
   const [recoverResult, setRecoverResult] = useState<ResidentAccount | null>(null);
   const [recoverError, setRecoverError] = useState<string | null>(null);
+  const [isFindingAccount, setIsFindingAccount] = useState(false);
+  const [isContinuingAccount, setIsContinuingAccount] = useState(false);
 
-  // Staff Login State
-  const staffAccounts = storage.getStaffAccounts();
-  const [selectedStaffId, setSelectedStaffId] = useState(staffAccounts[0]?.id || 'staff-01');
-  const [staffPasscode, setStaffPasscode] = useState('1234');
+  // Staff Login State (never expose demo staff roster in live mode)
+  const staffAccounts = isStrictLiveMode ? [] : storage.getStaffAccounts();
+  const [selectedStaffId, setSelectedStaffId] = useState(isStrictLiveMode ? '' : (staffAccounts[0]?.id || 'staff-01'));
+  const [staffPasscode, setStaffPasscode] = useState(isStrictLiveMode ? '' : '1234');
   const [staffError, setStaffError] = useState<string | null>(null);
 
   // Draft Link Prompt State
@@ -95,7 +98,11 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
       return;
     }
 
-    if (isSupabaseConfigured) {
+    if (isStrictLiveMode) {
+      if (!isSupabaseConfigured) {
+        setLoginError(getBackendStatus().statusMessage);
+        return;
+      }
       const res = await supabaseService.signInResident(loginPhoneOrId, loginPassword);
       if (res.error) {
         setLoginError(res.error);
@@ -134,6 +141,22 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
   const handleResidentSignUp = async (e: React.FormEvent) => {
     e.preventDefault();
     setSignupError(null);
+
+    if (isStrictLiveMode) {
+      const liveRes = await supabaseService.signUpResident({
+        name: signupName.trim(),
+        phone: signupPhone,
+        password: signupPassword,
+        ward: signupWard,
+        villageId: village.id,
+        preferredLanguage: signupLang
+      });
+      setSignupError(
+        liveRes.error ||
+          'Live SMS OTP verification is not configured yet. Public account registration is disabled.'
+      );
+      return;
+    }
 
     if (!signupName.trim() || signupName.trim().length < 3) {
       setSignupError(lang === 'mr' ? 'कृपया पूर्ण नाव प्रविष्ट करा.' : 'Please enter full name.');
@@ -174,25 +197,74 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
     }
   };
 
-  const handleResidentRecover = (e: React.FormEvent) => {
+  const handleResidentRecover = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isFindingAccount) return;
     setRecoverError(null);
     setRecoverResult(null);
 
+    if (isStrictLiveMode) {
+      // Real phone recovery requires an SMS OTP provider to verify phone ownership.
+      // Truthfully report that recovery is unavailable rather than searching local demo data
+      // or claiming an account was verified.
+      setRecoverError(t.recoveryUnavailableError);
+      return;
+    }
+
     const clean = recoverPhone.replace(/[^0-9]/g, '').slice(-10);
     if (clean.length < 10) {
-      setRecoverError(lang === 'mr' ? 'कृपया १० अंकी वैध मोबाईल क्रमांक प्रविष्ट करा.' : 'Please enter 10-digit mobile number.');
+      setRecoverError(lang === 'mr' ? 'कृपया १० अंकी वैध मोबाईल क्रमांक प्रविष्ट करा.' : lang === 'hi' ? 'कृपया १० अंकों का वैध मोबाइल नंबर दर्ज करें।' : 'Please enter 10-digit mobile number.');
       return;
     }
 
-    const res = storage.recoverResidentAccount(clean, recoverPin);
-    if (res.error) {
-      setRecoverError(res.error);
+    if (!recoverPin.trim()) {
+      setRecoverError(lang === 'mr' ? 'कृपया सुरक्षा पासकोड प्रविष्ट करा.' : lang === 'hi' ? 'कृपया सुरक्षा पासकोड दर्ज करें।' : 'Please enter security passcode.');
       return;
     }
 
-    if (res.account) {
-      setRecoverResult(res.account);
+    setIsFindingAccount(true);
+    try {
+      const res = storage.recoverResidentAccount(clean, recoverPin);
+      if (res.error) {
+        setRecoverError(res.error);
+        return;
+      }
+
+      if (res.account) {
+        setRecoverResult(res.account);
+      }
+    } catch (err: any) {
+      setRecoverError(err?.message || (lang === 'mr' ? 'खाते शोधताना त्रुटी आली.' : 'Error finding account.'));
+    } finally {
+      setIsFindingAccount(false);
+    }
+  };
+
+  const handleContinueWithRecoveredAccount = async (account: ResidentAccount) => {
+    if (isContinuingAccount) return;
+    setIsContinuingAccount(true);
+    setRecoverError(null);
+
+    try {
+      // Persist the resident session in storage
+      storage.loginResidentSession(account);
+
+      // Check for unlinked anonymous complaint drafts
+      const unlinkedCount = storage.getUnlinkedDraftsCount();
+      if (unlinkedCount > 0) {
+        setPendingLoggedInResident(account);
+        setShowDraftPrompt(true);
+      } else {
+        // Complete resident login and navigate to home screen
+        onResidentLoginSuccess(account);
+      }
+    } catch (err: any) {
+      setRecoverError(
+        err?.message || 
+        (lang === 'mr' ? 'खात्यात प्रवेश करताना त्रुटी आली.' : lang === 'hi' ? 'खाते में प्रवेश करते समय त्रुटि हुई।' : 'Error entering account.')
+      );
+    } finally {
+      setIsContinuingAccount(false);
     }
   };
 
@@ -200,7 +272,11 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
     e.preventDefault();
     setStaffError(null);
 
-    if (isSupabaseConfigured) {
+    if (isStrictLiveMode) {
+      if (!isSupabaseConfigured) {
+        setStaffError(getBackendStatus().statusMessage);
+        return;
+      }
       const res = await supabaseService.signInStaff(selectedStaffId, staffPasscode);
       if (res.error) {
         setStaffError(res.error);
@@ -434,30 +510,31 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                   </div>
                   <input
                     type="password"
-                    maxLength={6}
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
-                    placeholder={t.securityPinPlaceholder}
+                    placeholder={isStrictLiveMode ? '••••••••' : t.securityPinPlaceholder}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 bg-[#FDFCFB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#1E834B] font-mono font-bold"
                   />
                 </div>
 
-                {/* Quick demo account shortcut */}
-                <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-[11px] text-emerald-950 flex items-center justify-between gap-2">
-                  <div>
-                    <span className="font-bold">चाचणी नमुना खाते:</span> तुषार कांबळे (`9822012345` / `GR-U-000108`)
+                {/* Quick demo account shortcut (demo mode only) */}
+                {!isStrictLiveMode && (
+                  <div className="p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-[11px] text-emerald-950 flex items-center justify-between gap-2">
+                    <div>
+                      <span className="font-bold">चाचणी नमुना खाते:</span> तुषार कांबळे (`9822012345` / `GR-U-000108`)
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLoginPhoneOrId('9822012345');
+                        setLoginPassword('1234');
+                      }}
+                      className="px-2 py-1 rounded bg-white border border-emerald-300 text-emerald-800 text-[10px] font-bold hover:bg-emerald-100 cursor-pointer shrink-0"
+                    >
+                      भरा (Fill)
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setLoginPhoneOrId('9822012345');
-                      setLoginPassword('1234');
-                    }}
-                    className="px-2 py-1 rounded bg-white border border-emerald-300 text-emerald-800 text-[10px] font-bold hover:bg-emerald-100 cursor-pointer shrink-0"
-                  >
-                    भरा (Fill)
-                  </button>
-                </div>
+                )}
 
                 <button
                   type="submit"
@@ -648,14 +725,46 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                   </button>
                 </div>
 
+                {/* Truthful SMS Gateway & Recovery Status Banner */}
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-950 space-y-1">
+                  <div className="flex items-center gap-1.5 font-bold text-amber-900">
+                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
+                    <span>{t.recoverySmsNotConfiguredTitle}</span>
+                  </div>
+                  <p className="text-[11px] text-amber-800 leading-relaxed">
+                    {t.recoverySmsNotConfiguredDesc}
+                  </p>
+                </div>
+
                 <p className="text-[11px] text-slate-500 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
-                  🔒 <strong>सुरक्षा नियम:</strong> केवळ नाव किंवा फोनवरून कोणाचीही माहिती उघड केली जात नाही. खाते मालकी सिद्ध करण्यासाठी सुरक्षा पिन आवश्यक आहे.
+                  🔒 <strong>सुरक्षा नियम:</strong> केवळ नाव किंवा फोनवरून कोणाचीही माहिती उघड केली जात नाही. खाते मालकी सिद्ध करण्यासाठी थेट एसएमएस ओटीपी पडताळणी आवश्यक आहे.
                 </p>
 
                 {recoverError && (
-                  <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center gap-2">
-                    <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
-                    <span>{recoverError}</span>
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 text-xs space-y-2">
+                    <div className="flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                      <span className="leading-relaxed font-medium">{recoverError}</span>
+                    </div>
+                    <div className="pt-2 border-t border-amber-200/80 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setResidentMode('signin');
+                          setRecoverError(null);
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 text-[11px] font-bold hover:bg-amber-100 cursor-pointer"
+                      >
+                        ← {t.backToSignIn}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={onContinueAsGuest}
+                        className="px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-950 text-[11px] font-bold hover:bg-amber-200 cursor-pointer"
+                      >
+                        {t.continueAsGuest} →
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -689,21 +798,35 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
 
                 <button
                   type="submit"
-                  className="btn-secondary w-full py-2.5 px-4 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                  disabled={isFindingAccount}
+                  className="btn-secondary w-full py-2.5 px-4 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  <RotateCcw className="w-4 h-4 text-[#1E834B]" />
-                  <span>{t.recoverAccountBtn}</span>
+                  {isFindingAccount ? (
+                    <>
+                      <div className="w-3.5 h-3.5 border-2 border-[#1E834B] border-t-transparent rounded-full animate-spin" />
+                      <span>{t.findingAccount}</span>
+                    </>
+                  ) : (
+                    <>
+                      <RotateCcw className="w-4 h-4 text-[#1E834B]" />
+                      <span>{t.recoverAccountBtn}</span>
+                    </>
+                  )}
                 </button>
 
-                {/* Recover Result Card */}
-                {recoverResult && (
-                  <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-300 space-y-2.5 animate-fade-in">
-                    <div className="flex items-center gap-2 text-emerald-900 font-bold text-xs">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                      <span>खाते यशस्वीरित्या सत्यापित झाले!</span>
+                {/* Local Demo Account Result Card (Only in pure local demo mode) */}
+                {recoverResult && !isSupabaseConfigured && (
+                  <div className="p-4 rounded-2xl bg-amber-50 border border-amber-300 space-y-2.5 animate-fade-in">
+                    <div className="flex items-center gap-2 text-amber-950 font-bold text-xs">
+                      <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                      <span>{t.demoAccountFoundTitle}</span>
                     </div>
 
-                    <div className="bg-white p-3 rounded-xl border border-emerald-200 space-y-1">
+                    <p className="text-[11px] text-amber-800 bg-white/80 p-2 rounded-xl border border-amber-200">
+                      {t.demoAccountNotice}
+                    </p>
+
+                    <div className="bg-white p-3 rounded-xl border border-amber-200 space-y-1">
                       <span className="text-[10px] text-slate-400 font-bold uppercase block">
                         {t.yourResidentIdLabel}
                       </span>
@@ -711,17 +834,27 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                         {recoverResult.residentId}
                       </span>
                       <span className="text-xs text-slate-600 block">
-                        नाव: <strong>{recoverResult.name}</strong> • वॉर्ड: <strong>{recoverResult.ward}</strong>
+                        {lang === 'mr' ? 'नाव' : lang === 'hi' ? 'नाम' : 'Name'}: <strong>{recoverResult.name}</strong> • {lang === 'mr' ? 'वॉर्ड' : lang === 'hi' ? 'वार्ड' : 'Ward'}: <strong>{recoverResult.ward}</strong>
                       </span>
                     </div>
 
                     <button
                       type="button"
-                      onClick={() => onResidentLoginSuccess(recoverResult)}
-                      className="btn-primary w-full py-2.5 px-3 text-xs font-bold flex items-center justify-center gap-1.5"
+                      disabled={isContinuingAccount}
+                      onClick={() => handleContinueWithRecoveredAccount(recoverResult)}
+                      className="btn-primary w-full py-2.5 px-3 text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                     >
-                      <span>या खात्याने पुढे जा</span>
-                      <ArrowRight className="w-4 h-4" />
+                      {isContinuingAccount ? (
+                        <>
+                          <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          <span>{t.signingIn}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>{t.continueWithDemoAccountBtn}</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </>
+                      )}
                     </button>
                   </div>
                 )}
@@ -764,7 +897,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                       className="px-3 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-bold text-[#0F3822] hover:bg-slate-50 flex items-center gap-1 shadow-2xs"
                     >
                       {copiedResidentId ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                      <span>{copiedResidentId ? t.copy : t.copy}</span>
+                      <span>{copiedResidentId ? '✓' : t.copy}</span>
                     </button>
                   </div>
                   <div className="pt-2 border-t border-slate-200/80 text-[11px] text-slate-600 space-y-0.5">
@@ -825,10 +958,19 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
             <form onSubmit={handleStaffSignIn} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-[#0F3822] uppercase tracking-wider mb-2">
-                  {t.staffIdInputLabel} (Select Authorized Profile)
+                  {t.staffIdInputLabel} {isStrictLiveMode ? '' : '(Select Authorized Profile)'}
                 </label>
 
-                {/* Provisioned Staff Accounts List */}
+                {isStrictLiveMode ? (
+                  <input
+                    type="text"
+                    value={selectedStaffId}
+                    onChange={(e) => setSelectedStaffId(e.target.value)}
+                    placeholder={t.staffIdPlaceholder || 'उदा. GP-S-00010'}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 bg-white font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#0F3822]"
+                  />
+                ) : (
+                /* Provisioned Demo Staff Accounts List */
                 <div className="space-y-2">
                   {staffAccounts.map((account) => {
                     const isSelected = selectedStaffId === account.id;
@@ -883,6 +1025,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                     );
                   })}
                 </div>
+                )}
               </div>
 
               <div>
@@ -893,7 +1036,7 @@ export const LoginPortal: React.FC<LoginPortalProps> = ({
                   type="password"
                   value={staffPasscode}
                   onChange={(e) => setStaffPasscode(e.target.value)}
-                  placeholder={t.staffPasscodePlaceholder}
+                  placeholder={isStrictLiveMode ? '••••••••' : t.staffPasscodePlaceholder}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm text-slate-800 bg-white font-mono font-bold focus:outline-none focus:ring-2 focus:ring-[#0F3822]"
                 />
                 <span className="text-[10px] text-slate-500 mt-1 block">

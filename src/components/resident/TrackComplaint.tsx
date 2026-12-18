@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Complaint, Language, ComplaintStatus } from '../../types';
 import { translations } from '../../i18n/translations';
 import { storage } from '../../services/storage';
+import { trackPublicComplaint } from '../../services/complaintAdapters';
+import { isStrictLiveMode } from '../../services/supabaseClient';
 import { Badge } from '../common/Badge';
 import { 
   Search, 
@@ -27,26 +29,31 @@ export const TrackComplaint: React.FC<TrackComplaintProps> = ({
   onBack
 }) => {
   const t = translations[lang];
+  // Live tracking needs the M2 public RPCs. When explicit live mode (`VITE_DATA_SOURCE=supabase`)
+  // is requested, never silently fall back to local demo storage.
+  const isLiveMode = isStrictLiveMode;
   const [searchInput, setSearchInput] = useState(initialComplaintId || '');
   const [currentComplaint, setCurrentComplaint] = useState<Complaint | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [hasSearched, setHasSearched] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
 
   useEffect(() => {
     if (initialComplaintId) {
       handleSearch(initialComplaintId);
-    } else {
-      // Default to the first available complaint for convenient preview
-      const demoList = storage.getResidentComplaints();
-      if (demoList.length > 0) {
-        setCurrentComplaint(demoList[0]);
-        setSearchInput(demoList[0].id);
-      }
+      return;
     }
-  }, [initialComplaintId]);
+    if (isLiveMode) return;
+    // Default to the first available complaint for convenient demo preview
+    const demoList = storage.getResidentComplaints();
+    if (demoList.length > 0) {
+      setCurrentComplaint(demoList[0]);
+      setSearchInput(demoList[0].trackingToken || demoList[0].id);
+    }
+  }, [initialComplaintId, isLiveMode]);
 
-  const handleSearch = (queryToUse?: string) => {
-    const q = (queryToUse || searchInput).trim();
+  const handleSearch = async (queryToUse?: string) => {
+    const q = (queryToUse ?? searchInput).trim();
     if (!q) {
       setSearchError(
         lang === 'mr'
@@ -59,19 +66,87 @@ export const TrackComplaint: React.FC<TrackComplaintProps> = ({
     }
     setHasSearched(true);
     setSearchError(null);
+    setIsSearching(true);
 
-    const found = storage.getPublicComplaintByIdOrToken(q);
-    if (found) {
-      setCurrentComplaint(found);
-    } else {
+    try {
+      const result = await trackPublicComplaint({ query: q });
+
+      if (result.status === 'FOUND') {
+        setCurrentComplaint(result.complaint);
+        return;
+      }
+
       setCurrentComplaint(null);
-      setSearchError(
-        lang === 'mr'
-          ? `'${q}' क्रमांकाची तक्रार आढळली नाही. कृपया क्रमांक तपासा.`
-          : lang === 'hi'
-          ? `'${q}' क्रमांक की शिकायत नहीं मिली। कृपया क्रमांक जांचें।`
-          : `No complaint found for '${q}'. Please verify the ID.`
-      );
+
+      if (result.status === 'INVALID_INPUT') {
+        setSearchError(
+          lang === 'mr'
+            ? 'कृपया तक्रार क्र. किंवा ट्रॅकिंग कोड प्रविष्ट करा.'
+            : lang === 'hi'
+            ? 'कृपया शिकायत क्र. अथवा ट्रैकिंग कोड दर्ज करें।'
+            : 'Please enter a complaint ID or tracking token.'
+        );
+      } else if (result.status === 'INVALID_PUBLIC_TOKEN') {
+        setSearchError(
+          lang === 'mr'
+            ? 'ट्रॅकिंग कोड "TRK-" ने सुरू होणारा ३६ अक्षरी कोड असतो. तक्रार क्रमांक सार्वजनिक शोधासाठी वापरता येत नाही.'
+            : lang === 'hi'
+            ? 'ट्रैकिंग कोड "TRK-" से शुरू होने वाला 36 अक्षरों का कोड होता है। शिकायत क्रमांक सार्वजनिक खोज के लिए मान्य नहीं है।'
+            : 'A tracking code starts with "TRK-" and is 36 characters long. Complaint IDs are not accepted for public lookup.'
+        );
+      } else if (result.status === 'NOT_CONFIGURED') {
+        if (result.code === 'RPC_NOT_INSTALLED') {
+          setSearchError(
+            lang === 'mr'
+              ? 'थेट ट्रॅकिंग सेवा अद्याप सर्व्हरवर स्थापित केलेली नाही. कृपया पंचायतशी संपर्क साधा.'
+              : lang === 'hi'
+              ? 'लाइव ट्रैकिंग सेवा अभी तक सर्वर पर स्थापित नहीं है। कृपया पंचायत से संपर्क करें।'
+              : 'Live tracking is not installed on the server yet. Please contact the Panchayat.'
+          );
+        } else {
+          setSearchError(
+            lang === 'mr'
+              ? 'थेट सर्व्हर कॉन्फिगरेशन अपूर्ण किंवा अवैध आहे. कृपया व्यवस्थापकाशी संपर्क साधा.'
+              : lang === 'hi'
+              ? 'लाइव सर्वर कॉन्फ़िगरेशन अधूरा या अमान्य है। कृपया व्यवस्थापक से संपर्क करें।'
+              : 'Live backend configuration is incomplete or invalid (NOT_CONFIGURED). Demo fallback is disabled.'
+          );
+        }
+      } else if (result.status === 'RATE_LIMITED') {
+        setSearchError(
+          lang === 'mr'
+            ? 'खूप जास्त शोध विनंत्या पाठवल्या गेल्या. कृपया काही वेळानंतर पुन्हा प्रयत्न करा.'
+            : lang === 'hi'
+            ? 'बहुत अधिक खोज अनुरोध भेजे गए। कृपया थोड़ी देर बाद पुनः प्रयास करें।'
+            : 'Too many lookup requests. Please wait a moment and try again.'
+        );
+      } else if (result.status === 'ERROR') {
+        setSearchError(
+          lang === 'mr'
+            ? 'तक्रार शोधताना अडचण आली. कृपया पुन्हा प्रयत्न करा.'
+            : lang === 'hi'
+            ? 'शिकायत खोजते समय समस्या आई। कृपया पुनः प्रयास करें।'
+            : 'Something went wrong while looking up the complaint. Please try again.'
+        );
+      } else if (isLiveMode) {
+        setSearchError(
+          lang === 'mr'
+            ? 'या कोडशी जुळणारी तक्रार आढळली नाही. कृपया कोड तपासा.'
+            : lang === 'hi'
+            ? 'इस कोड से मेल खाने वाली कोई शिकायत नहीं मिली। कृपया कोड जांचें।'
+            : 'No complaint matched this code. Please check the code.'
+        );
+      } else {
+        setSearchError(
+          lang === 'mr'
+            ? `'${q}' क्रमांकाची तक्रार आढळली नाही. कृपया क्रमांक तपासा.`
+            : lang === 'hi'
+            ? `'${q}' क्रमांक की शिकायत नहीं मिली। कृपया क्रमांक जांचें।`
+            : `No complaint found for '${q}'. Please verify the ID.`
+        );
+      }
+    } finally {
+      setIsSearching(false);
     }
   };
 
@@ -130,6 +205,7 @@ export const TrackComplaint: React.FC<TrackComplaintProps> = ({
       <div className="flex items-center gap-2">
         <button
           onClick={onBack}
+          aria-label={lang === 'mr' ? 'मागे जा' : lang === 'hi' ? 'वापस जाएं' : 'Go back'}
           className="p-2 rounded-xl bg-white border border-slate-200 text-[#0F3822] hover:bg-slate-50 transition-colors"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -144,6 +220,19 @@ export const TrackComplaint: React.FC<TrackComplaintProps> = ({
         </div>
       </div>
 
+      {isLiveMode && (
+        <div className="card-tactile p-4 bg-emerald-50/80 border-emerald-200 text-emerald-900 text-xs flex items-start gap-2">
+          <ShieldAlert className="w-4 h-4 shrink-0 text-emerald-600 mt-0.5" />
+          <span>
+            {lang === 'mr'
+              ? 'सुरक्षित ट्रॅकिंग: फक्त तुमचा ३६ अक्षरी ट्रॅकिंग कोड वापरा. तो कोणालाही देऊ नका.'
+              : lang === 'hi'
+              ? 'सुरक्षित ट्रैकिंग: केवल अपना 36 अक्षरों वाला ट्रैकिंग कोड उपयोग करें। इसे किसी के साथ साझा न करें।'
+              : 'Secure tracking: use only your 36-character tracking code. Do not share it with anyone.'}
+          </span>
+        </div>
+      )}
+
       {/* Search Bar */}
       <div className="card-tactile p-3">
         <div className="flex items-center gap-2">
@@ -152,35 +241,45 @@ export const TrackComplaint: React.FC<TrackComplaintProps> = ({
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-            placeholder={t.enterComplaintIdPlaceholder}
-            className="flex-1 px-3 py-2 text-xs sm:text-sm bg-[#FDFCFB] rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E834B] text-slate-800 font-semibold"
+            placeholder={isLiveMode ? 'TRK-XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX' : t.enterComplaintIdPlaceholder}
+            aria-label={isLiveMode ? 'Tracking code' : t.enterComplaintIdPlaceholder}
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            className="flex-1 px-3 py-2 text-xs sm:text-sm bg-[#FDFCFB] rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#1E834B] text-slate-800 font-semibold disabled:opacity-60"
           />
           <button
+            type="button"
+            disabled={isSearching}
             onClick={() => handleSearch()}
-            className="px-4 py-2 bg-[#0F3822] text-white text-xs font-bold rounded-xl hover:bg-[#165634] active:scale-95 transition-all shadow-sm"
+            className="px-4 py-2 bg-[#0F3822] text-white text-xs font-bold rounded-xl hover:bg-[#165634] active:scale-95 transition-all shadow-sm disabled:opacity-50"
           >
-            {t.trackBtn}
+            {isSearching ? '…' : t.trackBtn}
           </button>
         </div>
 
-        {/* Quick chip buttons for sample reference IDs */}
-        <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto text-[10px] text-slate-600">
-          <span className="font-bold text-slate-400 shrink-0">
-            {lang === 'mr' ? 'उदा. नमुना ID:' : lang === 'hi' ? 'उदा. नमूना ID:' : 'e.g. Sample ID:'}
-          </span>
-          {['#GR250421', '#GR250398', '#GR250210'].map((sampleId) => (
-            <button
-              key={sampleId}
-              onClick={() => {
-                setSearchInput(sampleId);
-                handleSearch(sampleId);
-              }}
-              className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 font-mono text-[#0F3822] font-semibold shrink-0"
-            >
-              {sampleId}
-            </button>
-          ))}
-        </div>
+        {/* Quick chip buttons for sample tracking tokens (never sample IDs:
+            IDs are guessable and are not a public credential). Demo data only. */}
+        {!isLiveMode && (
+          <div className="flex items-center gap-1.5 mt-2.5 overflow-x-auto text-[10px] text-slate-600">
+            <span className="font-bold text-slate-400 shrink-0">
+              {lang === 'mr' ? 'उदा. नमुना ट्रॅकिंग कोड:' : lang === 'hi' ? 'उदा. नमूना ट्रैकिंग कोड:' : 'e.g. Sample token:'}
+            </span>
+            {['TRK-9821-421', 'TRK-7412-398', 'TRK-5521-417'].map((sampleToken) => (
+              <button
+                key={sampleToken}
+                type="button"
+                onClick={() => {
+                  setSearchInput(sampleToken);
+                  handleSearch(sampleToken);
+                }}
+                className="px-2 py-0.5 rounded-md bg-slate-100 hover:bg-slate-200 font-mono text-[#0F3822] font-semibold shrink-0"
+              >
+                {sampleToken}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {searchError && (
@@ -267,11 +366,13 @@ export const TrackComplaint: React.FC<TrackComplaintProps> = ({
             </div>
           )}
 
-          {/* Local Demo Safe Guard Note */}
-          <div className="px-3 py-1.5 rounded-lg bg-amber-50/80 border border-amber-200/70 text-[10px] text-amber-900 flex items-center gap-1.5 font-medium">
-            <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-            <span>{t.demoNoticeAlert}</span>
-          </div>
+          {/* Local Demo Safe Guard Note (demo mode only) */}
+          {!isLiveMode && (
+            <div className="px-3 py-1.5 rounded-lg bg-amber-50/80 border border-amber-200/70 text-[10px] text-amber-900 flex items-center gap-1.5 font-medium">
+              <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span>{t.demoNoticeAlert}</span>
+            </div>
+          )}
 
           {/* Stepper Timeline matching Visual Reference */}
           <div className="card-tactile p-4 space-y-3">
